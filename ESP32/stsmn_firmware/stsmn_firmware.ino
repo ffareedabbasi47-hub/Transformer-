@@ -623,7 +623,7 @@ static void startWatchdog() {
 void setup() {
   {
     Preferences rp; rp.begin("relay", false);
-    const bool al = rp.getBool("al", RELAY_ACTIVE_LOW);   // polarity saved by the BOOT-button flip (hold 3 s while running)
+    const bool al = rp.getBool("pol", RELAY_ACTIVE_LOW);   // polarity saved by the BOOT-button flip (hold 3 s while running)
     rp.end();
     pinMode(RELAY_FLIP_PIN, INPUT_PULLUP);
     actuators.begin(al);        // relay -> cutoff before anything else
@@ -687,7 +687,7 @@ void loop() {
   if (digitalRead(RELAY_FLIP_PIN) == LOW) {
     if (!flipSince) flipSince = millis();
     else if ((uint32_t)(millis() - flipSince) >= RELAY_FLIP_HOLD_MS) {
-      Preferences rp; rp.begin("relay", false); rp.putBool("al", !actuators.activeLow()); rp.end();
+      Preferences rp; rp.begin("relay", false); rp.putBool("pol", !actuators.activeLow()); rp.end();
       Serial.println("RELAY polarity flipped and saved. Restarting...");
       for (int i = 0; i < 1000 && digitalRead(RELAY_FLIP_PIN) == LOW; i++) delay(10);   // release first: GPIO0 held low at reset = download mode
       delay(200); ESP.restart();

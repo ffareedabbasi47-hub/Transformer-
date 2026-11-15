@@ -75,7 +75,7 @@ constexpr uint32_t SMS_REPEAT_MS       = 1800000;
 constexpr uint32_t GSM_STATUS_EVERY_MS = 30000;
 constexpr uint32_t COMM_TASK_STACK     = 8192;
 
-constexpr bool RELAY_ACTIVE_LOW = true;
+constexpr bool RELAY_ACTIVE_LOW = false;
 
 constexpr bool RELAY_OPEN_DRAIN_OFF = true;
 constexpr int  RELAY_FLIP_PIN = 0;
@@ -1838,7 +1838,7 @@ static void startWatchdog() {
 void setup() {
   {
     Preferences rp; rp.begin("relay", false);
-    const bool al = rp.getBool("al", RELAY_ACTIVE_LOW);
+    const bool al = rp.getBool("pol", RELAY_ACTIVE_LOW);
     rp.end();
     pinMode(RELAY_FLIP_PIN, INPUT_PULLUP);
     actuators.begin(al);
@@ -1897,7 +1897,7 @@ void loop() {
   if (digitalRead(RELAY_FLIP_PIN) == LOW) {
     if (!flipSince) flipSince = millis();
     else if ((uint32_t)(millis() - flipSince) >= RELAY_FLIP_HOLD_MS) {
-      Preferences rp; rp.begin("relay", false); rp.putBool("al", !actuators.activeLow()); rp.end();
+      Preferences rp; rp.begin("relay", false); rp.putBool("pol", !actuators.activeLow()); rp.end();
       Serial.println("RELAY polarity flipped and saved. Restarting...");
       for (int i = 0; i < 1000 && digitalRead(RELAY_FLIP_PIN) == LOW; i++) delay(10);
       delay(200); ESP.restart();

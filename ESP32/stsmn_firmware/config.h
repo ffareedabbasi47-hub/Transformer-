@@ -236,7 +236,7 @@ constexpr int FLOOR_SMOKE_RISK        = 55;  // any smoke OR flame signal = at l
 // the supply is cut and needs a fresh stable-valid period to come back. 0 disables the cut-off on sensor
 // fault (NOT recommended: protection would be blind while the load stays connected).
 constexpr uint32_t RELAY_ARM_STABLE_MS     = 2000;
-constexpr uint32_t RELAY_REARM_AFTER_EMERGENCY_MS = 15000;
+constexpr uint32_t RELAY_REARM_AFTER_EMERGENCY_MS = 3000;
 constexpr uint32_t SENSOR_FAULT_CUTOFF_MS  = 10000;
 
 // ---------- Tasks / watchdog -------------------------------------------------

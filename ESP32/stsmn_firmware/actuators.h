@@ -54,7 +54,7 @@ class Actuators {
   // Green = SAFE, Yellow = WARNING, Red (blinking) + buzzer = EMERGENCY.
   void applyStatus(Status s, bool alarm, uint32_t now) {
     bool blink = ((now / 250) % 2) == 0;
-    digitalWrite(PIN_LED_GREEN,  s == Status::SAFE ? HIGH : LOW);
+    digitalWrite(PIN_LED_GREEN,  s == Status::SAFE ? (relayAllowed_ ? HIGH : (blink ? HIGH : LOW)) : LOW);   // solid green = relay ON, blinking green = SAFE but relay still arming
     digitalWrite(PIN_LED_YELLOW, s == Status::WARNING ? HIGH : LOW);
     digitalWrite(PIN_LED_RED,    s == Status::EMERGENCY ? (blink ? HIGH : LOW) : LOW);
     setBuzzer(alarm && blink);  // pulsing alarm tone

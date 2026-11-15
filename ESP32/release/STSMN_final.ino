@@ -201,7 +201,7 @@ constexpr int FLOOR_CRITICAL_RISK     = 90;
 constexpr int FLOOR_SMOKE_RISK        = 55;
 
 constexpr uint32_t RELAY_ARM_STABLE_MS     = 2000;
-constexpr uint32_t RELAY_REARM_AFTER_EMERGENCY_MS = 15000;
+constexpr uint32_t RELAY_REARM_AFTER_EMERGENCY_MS = 3000;
 constexpr uint32_t SENSOR_FAULT_CUTOFF_MS  = 10000;
 
 constexpr uint32_t WDT_TIMEOUT_S            = 8;
@@ -1006,7 +1006,7 @@ class Actuators {
 
   void applyStatus(Status s, bool alarm, uint32_t now) {
     bool blink = ((now / 250) % 2) == 0;
-    digitalWrite(PIN_LED_GREEN,  s == Status::SAFE ? HIGH : LOW);
+    digitalWrite(PIN_LED_GREEN,  s == Status::SAFE ? (relayAllowed_ ? HIGH : (blink ? HIGH : LOW)) : LOW);
     digitalWrite(PIN_LED_YELLOW, s == Status::WARNING ? HIGH : LOW);
     digitalWrite(PIN_LED_RED,    s == Status::EMERGENCY ? (blink ? HIGH : LOW) : LOW);
     setBuzzer(alarm && blink);

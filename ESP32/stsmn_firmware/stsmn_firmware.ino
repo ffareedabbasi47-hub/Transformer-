@@ -604,6 +604,7 @@ static void commTask(void*) {
       xSemaphoreTake(stateMutex, portMAX_DELAY); if (ok) comm.smsSent++; else comm.smsFailed++; xSemaphoreGive(stateMutex);
       if (!ok) smsRetryFlag = true;
       Serial.println(ok ? "SMS alert sent" : "SMS alert FAILED (will retry)");
+      if (!ok) Serial.printf("SMS debug: simReady=%d reg=%d reply=[%s]\n", (int)sim.ready(), (int)comm.gsmRegistered, sim.lastReply());
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -620,7 +621,13 @@ static void startWatchdog() {
 }
 
 void setup() {
-  actuators.begin();            // relay -> cutoff before anything else
+  {
+    Preferences rp; rp.begin("relay", false);
+    const bool al = rp.getBool("al", RELAY_ACTIVE_LOW);   // polarity saved by the BOOT-button flip (hold 3 s while running)
+    rp.end();
+    pinMode(RELAY_FLIP_PIN, INPUT_PULLUP);
+    actuators.begin(al);        // relay -> cutoff before anything else
+  }
   Serial.begin(115200);
   Serial.println("\nSTSMN firmware " STSMN_FW_VERSION);
   Serial.printf("Reset reason: %s (BROWNOUT = power dip: use a power bank / separate 5V supply)\n", resetReasonName());
@@ -662,7 +669,7 @@ void setup() {
   Serial.println(smsEnabled ? "SMS alerts: ON" : "SMS alerts: OFF (save a number in the app: Settings > Alert number)");
   Serial.printf("Sensors fitted: temp=%d current=%d voltage=%d level=%d (config.h HAS_*; unfitted = ignored, shown as null)\n",
     HAS_TEMP_SENSOR, HAS_CURRENT_SENSOR, HAS_VOLTAGE_SENSOR, HAS_LEVEL_SENSOR);
-  Serial.printf("Relay: ACTIVE_LOW=%d. At boot (cutoff) the relay module's LED must be OFF; it clicks ON ~5 s later when all fitted sensors are valid. If it is the other way round, flip RELAY_ACTIVE_LOW in config.h.\n", (int)RELAY_ACTIVE_LOW);
+  Serial.printf("Relay: ACTIVE_LOW=%d. At boot (cutoff) the relay module's LED must be OFF; it clicks ON ~5 s later when all fitted sensors are valid. If it is the other way round, hold the BOOT button for 3 s: the polarity flips, is saved and the board restarts.\n", (int)actuators.activeLow());
 #if ENABLE_BLE
   ble.begin();
   Serial.println("BLE: advertising as " BLE_DEVICE_NAME " (monitor over Bluetooth)");
@@ -676,6 +683,16 @@ void setup() {
 
 void loop() {
   if (tripNv >= 0) { const int v = tripNv; tripNv = -1; prefs.putBool("trip", v == 1); }
+  static uint32_t flipSince = 0;
+  if (digitalRead(RELAY_FLIP_PIN) == LOW) {
+    if (!flipSince) flipSince = millis();
+    else if ((uint32_t)(millis() - flipSince) >= RELAY_FLIP_HOLD_MS) {
+      Preferences rp; rp.begin("relay", false); rp.putBool("al", !actuators.activeLow()); rp.end();
+      Serial.println("RELAY polarity flipped and saved. Restarting...");
+      for (int i = 0; i < 1000 && digitalRead(RELAY_FLIP_PIN) == LOW; i++) delay(10);   // release first: GPIO0 held low at reset = download mode
+      delay(200); ESP.restart();
+    }
+  } else flipSince = 0;
   server.handleClient();        // phone is optional; protection runs in its own task and never waits for this
   delay(2);
 }

@@ -79,7 +79,7 @@ int main() {
     SensorReadings r = run(h, 250);
     CHECK(!r.flame, "flame needs debounce (not instant)");
     r = run(h, 750);
-    CHECK(!r.flame && r.flamePct == 0, "steady DO alone (AO not usable, no chatter) = ignored: sunlight cannot sound the alarm");
+    CHECK(r.flame && r.flamePct == 100, "steady DO (debounced) = flame: a lighter in front of the module must raise EMERGENCY");
   }
   { reset(); SensorHub h; h.begin(); SensorReadings r = run(h, MQ2_WARMUP_MS + 1000);
     CHECK(r.mq2Ready && !r.smoke, "MQ-2 ready after warm-up, clean air = no smoke");
@@ -87,6 +87,15 @@ int main() {
     CHECK(r.smoke, "smoke above baseline detected");
     hw().mv[PIN_MQ2_AO] = 400; r = run(h, 4000);
     CHECK(!r.smoke, "smoke clears with hysteresis");
+  }
+  { reset(); hw().level[PIN_FLAME_DO] = HIGH; SensorHub h; h.begin(); run(h, 3000);
+    hw().level[PIN_FLAME_DO] = LOW; SensorReadings r2 = run(h, 1000);
+    CHECK(r2.flame, "active-low module: LOW = flame");
+  }
+  { reset(); hw().level[PIN_FLAME_DO] = LOW; SensorHub h; h.begin(); run(h, 3000);
+    SensorReadings r3 = run(h, 500); CHECK(!r3.flame, "module idling LOW is learned as 'no flame' (no false alarm)");
+    hw().level[PIN_FLAME_DO] = HIGH; r3 = run(h, 1000);
+    CHECK(r3.flame, "active-high module: HIGH = flame (polarity learned at boot)");
   }
   { reset(); hw().level[PIN_FLAME_DO] = HIGH; SensorHub h; h.begin();
     CHECK(hw().pinMode_[PIN_FLAME_DO] == INPUT_PULLUP, "flame input pulled to 'no flame' (unplugged module = no false alarm)");

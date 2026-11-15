@@ -53,6 +53,7 @@ class IPAddress {
 };
 #define SERIAL_8N1 0x800001c
 struct HardwareSerial {
+  void end() {}
   void begin(unsigned long) {}
   void begin(unsigned long, uint32_t, int, int) {}
   int available() { return 0; }

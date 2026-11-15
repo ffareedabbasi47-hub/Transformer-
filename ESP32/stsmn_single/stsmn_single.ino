@@ -130,7 +130,9 @@ constexpr bool RELAY_ACTIVE_LOW = true;    // most 1-channel modules are active-
 // then stays ON even when the firmware says "cut". With this set (and ACTIVE_LOW) the cut state releases the pin
 // (high-impedance, the module's own pull-up switches it OFF) and the ON state drives LOW. Works with 3.3V and 5V modules.
 constexpr bool RELAY_OPEN_DRAIN_OFF = true;
-constexpr bool FLAME_ACTIVE_LOW = true;    // most flame modules pull LOW on flame
+constexpr int  RELAY_FLIP_PIN = 0;           // BOOT button: hold RELAY_FLIP_HOLD_MS while running = flip relay polarity (saved in flash)
+constexpr uint32_t RELAY_FLIP_HOLD_MS = 3000;
+constexpr bool FLAME_ACTIVE_LOW = true;    // only the start value: the real flame polarity is learned at boot    // most flame modules pull LOW on flame
 constexpr bool BUZZER_ACTIVE_HIGH = true;
 
 // ---------- Timing -----------------------------------------------------------
@@ -915,7 +917,7 @@ class SensorHub {
     float sum = 0;
     for (int i = 0; i < FLAME_OVERSAMPLE; i++) sum += (float)analogReadMilliVolts(PIN_FLAME_AO);
     flameDet_.feed(sum / FLAME_OVERSAMPLE);
-    flameDet_.feedDo(digitalRead(PIN_FLAME_DO) == (FLAME_ACTIVE_LOW ? LOW : HIGH));
+    flameDet_.feedDo(flameDoActive());
     if (lastFeedUs_ != 0) {
       const float dt = (float)(uint32_t)(us - lastFeedUs_);
       if (dt > 0 && dt < 200000.0f) feedPeriodUs_ += 0.05f * (dt - feedPeriodUs_);
@@ -1018,21 +1020,14 @@ class SensorHub {
     r_.mq2Ready = mq2Ready_;
 
     // --- Flame: digital input, debounced ---
-    bool raw = digitalRead(PIN_FLAME_DO) == (FLAME_ACTIVE_LOW ? LOW : HIGH);
+    bool raw = flameDoActive();
     if (raw) { if (flameCount_ < 100) flameCount_++; } else flameCount_ = 0;
     const bool flameDo = flameCount_ >= FLAME_DEBOUNCE_CYCLES;
     int fp = flameDo ? 100 : 0;                        // digital output only (used while AO is unusable)
     bool flameCrit = flameDo;
     if (HAS_FLAME_ANALOG) {                            // AO is primary, DO supports it (flame_detect.h)
       const FlameOut fo = flameDet_.evaluate(now, flameDo);
-      if (fo.aoUsable) { fp = fo.pct; flameCrit = fo.critical; }
-      else {
-        if (flameDo && flameDet_.doChatterNow()) { if (fbChatter_ < 100) fbChatter_++; } else fbChatter_ = 0;
-        if (fbChatter_ >= 2) { fbActive_ = true; fbHoldUntil_ = now + FLAME_FALLBACK_HOLD_MS; }
-        if (fbActive_ && (int32_t)(now - fbHoldUntil_) >= 0) fbActive_ = false;
-        flameCrit = fbActive_;
-        fp = flameCrit ? 100 : 0;
-      }
+      if (fo.aoUsable) { if (fo.pct > fp) fp = fo.pct; flameCrit = fo.critical || flameDo; }
       flameLog(fo, flameDo);
       flameDiag_ = fo; flameDiagDo_ = flameDo;
     }
@@ -1055,6 +1050,20 @@ class SensorHub {
   }
 
  private:
+  // DO polarity is learned at boot: the level the module shows while nothing burns is "no flame", the opposite level is "flame".
+  // This works for active-low and active-high modules without editing config.h. Detection is off for the first ~3 s while learning.
+  bool flameDoActive() {
+    const int lv = digitalRead(PIN_FLAME_DO);
+    if (flameLearnN_ < FLAME_LEARN_CYCLES_) {
+      if (lv == HIGH) flameLearnHigh_++;
+      if (++flameLearnN_ == FLAME_LEARN_CYCLES_) flameActiveHigh_ = flameLearnHigh_ < FLAME_LEARN_CYCLES_ / 2;
+      return false;
+    }
+    return lv == (flameActiveHigh_ ? HIGH : LOW);
+  }
+  static constexpr int FLAME_LEARN_CYCLES_ = 12;
+  int flameLearnN_ = 0, flameLearnHigh_ = 0;
+  bool flameActiveHigh_ = !FLAME_ACTIVE_LOW;
   void flameLog(const FlameOut& fo, bool doOn) {
     if (!FLAME_AO_CALIBRATED && !flameWarned_) {
       flameWarned_ = true;
@@ -1118,13 +1127,14 @@ class SensorHub {
 class Actuators {
  public:
   // Call FIRST in setup(): put the relay into cutoff before anything else.
-  void begin() {
-    if (RELAY_USES_RELEASE) {
+  void begin(bool activeLow = RELAY_ACTIVE_LOW) {
+    activeLow_ = activeLow;
+    if (useRelease()) {
       pinMode(PIN_RELAY, INPUT_PULLUP);   // released = cutoff (weak pull-up holds the pin high, the module's own pull-up keeps the relay OFF)
     } else {
       // Latch the CUT level into the output register BEFORE the pin becomes an output, so the relay never
       // sees a pulse of the "energised" level during boot (relevant for active-low modules).
-      digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? HIGH : LOW);
+      digitalWrite(PIN_RELAY, activeLow_ ? HIGH : LOW);
       pinMode(PIN_RELAY, OUTPUT);
     }
     relayAllowed_ = false;
@@ -1137,23 +1147,24 @@ class Actuators {
   }
 
   void setRelayAllowed(bool allow) {
-    if (RELAY_USES_RELEASE) {
+    if (useRelease()) {
       if (allow && !relayAllowed_) { pinMode(PIN_RELAY, OUTPUT); digitalWrite(PIN_RELAY, LOW); }   // coil energised
       else if (!allow) { digitalWrite(PIN_RELAY, HIGH); pinMode(PIN_RELAY, INPUT_PULLUP); }          // released = cutoff, pin held high
     } else {
-      const int onLevel  = RELAY_ACTIVE_LOW ? LOW : HIGH;   // coil energized = supply allowed
-      const int offLevel = RELAY_ACTIVE_LOW ? HIGH : LOW;
+      const int onLevel  = activeLow_ ? LOW : HIGH;   // coil energized = supply allowed
+      const int offLevel = activeLow_ ? HIGH : LOW;
       digitalWrite(PIN_RELAY, allow ? onLevel : offLevel);
     }
     relayAllowed_ = allow;
   }
   bool relayAllowed() const { return relayAllowed_; }
+  bool activeLow() const { return activeLow_; }
 
   // True if the relay pin no longer reads back the level we commanded.
   bool relayMismatch() const {
-    if (RELAY_USES_RELEASE) return relayAllowed_ && digitalRead(PIN_RELAY) != LOW;   // a released pin has no level to compare
-    const int onLevel  = RELAY_ACTIVE_LOW ? LOW : HIGH;
-    const int offLevel = RELAY_ACTIVE_LOW ? HIGH : LOW;
+    if (useRelease()) return relayAllowed_ && digitalRead(PIN_RELAY) != LOW;   // a released pin has no level to compare
+    const int onLevel  = activeLow_ ? LOW : HIGH;
+    const int offLevel = activeLow_ ? HIGH : LOW;
     return digitalRead(PIN_RELAY) != (relayAllowed_ ? onLevel : offLevel);
   }
 
@@ -1167,7 +1178,8 @@ class Actuators {
   }
 
  private:
-  static constexpr bool RELAY_USES_RELEASE = RELAY_ACTIVE_LOW && RELAY_OPEN_DRAIN_OFF;
+  bool useRelease() const { return activeLow_ && RELAY_OPEN_DRAIN_OFF; }
+  bool activeLow_ = RELAY_ACTIVE_LOW;
   void setBuzzer(bool on) { digitalWrite(PIN_BUZZER, (on == BUZZER_ACTIVE_HIGH) ? HIGH : LOW); }
   void allLeds(bool on) {
     digitalWrite(PIN_LED_GREEN, on); digitalWrite(PIN_LED_YELLOW, on); digitalWrite(PIN_LED_RED, on);
@@ -1430,17 +1442,23 @@ class SimModule {
   // Starts the UART and checks that the module answers. Returns true when it is ready to send SMS.
   bool begin(HardwareSerial& ser, int rxPin, int txPin, uint32_t baud) {
     s_ = &ser;
-    ser.begin(baud, SERIAL_8N1, rxPin, txPin);
-    delay(300);
     ok_ = false;
-    for (int i = 0; i < 4 && !ok_; i++) ok_ = cmd("AT", "OK", 1000);
+    const uint32_t bauds[4] = {baud, 115200, 57600, 19200};   // SIM800 may be fixed at another speed: try the common ones
+    for (int b = 0; b < 4 && !ok_; b++) {
+      ser.end();
+      ser.begin(bauds[b], SERIAL_8N1, rxPin, txPin);
+      delay(300);
+      for (int i = 0; i < 3 && !ok_; i++) ok_ = cmd("AT", "OK", 1000);
+    }
     if (!ok_) return false;
     cmd("ATE0", "OK", 1000);                // no echo
+    cmd("AT+CPIN?", "READY", 3000);         // SIM must be unlocked (reply kept in lastReply())
     ok_ = cmd("AT+CMGF=1", "OK", 2000);     // text mode
-    if (ok_) cmd("AT+CSCS=\"GSM\"", "OK", 2000);
+    if (ok_) { cmd("AT+CSCS=\"GSM\"", "OK", 2000); cmd("AT+CSMP=17,167,0,0", "OK", 2000); }
     return ok_;
   }
   bool ready() const { return ok_; }
+  const char* lastReply() const { return rx_; }
 
   int signal() {                            // 0..31, 99 unknown, -1 no answer
     if (!ok_ || !cmd("AT+CSQ", "OK", 2000)) return -1;
@@ -1453,14 +1471,19 @@ class SimModule {
 
   bool sendSms(const char* number, const char* text) {
     if (!ok_ || !s_) return false;
+    bool reg = false;                                  // SMS needs network registration: wait up to 25 s for it
+    for (int i = 0; i < 25 && !(reg = registered()); i++) delay(1000);
+    if (!reg) { ok_ = false; return false; }          // not on the network: force a modem restart, retry later
     flushInput();
     s_->print("AT+CMGS=\"");
     s_->print(number);
     s_->print("\"\r");
-    if (!waitFor(">", nullptr, 8000)) { s_->write((uint8_t)0x1B); return false; }   // ESC cancels a half-open SMS
+    if (!waitFor(">", "ERROR", 8000)) { s_->write((uint8_t)0x1B); ok_ = false; return false; }   // ESC cancels a half-open SMS; ok_=false restarts the modem
     s_->print(text);
     s_->write((uint8_t)0x1A);                                                      // Ctrl-Z = send
-    return waitFor("+CMGS:", "ERROR", 40000);
+    const bool sent = waitFor("+CMGS:", "ERROR", 40000);
+    if (!sent) ok_ = false;                                                        // modem stuck: re-init it instead of failing forever
+    return sent;
   }
 
  private:
@@ -2128,6 +2151,7 @@ static void commTask(void*) {
       xSemaphoreTake(stateMutex, portMAX_DELAY); if (ok) comm.smsSent++; else comm.smsFailed++; xSemaphoreGive(stateMutex);
       if (!ok) smsRetryFlag = true;
       Serial.println(ok ? "SMS alert sent" : "SMS alert FAILED (will retry)");
+      if (!ok) Serial.printf("SMS debug: simReady=%d reg=%d reply=[%s]\n", (int)sim.ready(), (int)comm.gsmRegistered, sim.lastReply());
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
@@ -2144,7 +2168,13 @@ static void startWatchdog() {
 }
 
 void setup() {
-  actuators.begin();            // relay -> cutoff before anything else
+  {
+    Preferences rp; rp.begin("relay", false);
+    const bool al = rp.getBool("al", RELAY_ACTIVE_LOW);   // polarity saved by the BOOT-button flip (hold 3 s while running)
+    rp.end();
+    pinMode(RELAY_FLIP_PIN, INPUT_PULLUP);
+    actuators.begin(al);        // relay -> cutoff before anything else
+  }
   Serial.begin(115200);
   Serial.println("\nSTSMN firmware " STSMN_FW_VERSION);
   Serial.printf("Reset reason: %s (BROWNOUT = power dip: use a power bank / separate 5V supply)\n", resetReasonName());
@@ -2186,7 +2216,7 @@ void setup() {
   Serial.println(smsEnabled ? "SMS alerts: ON" : "SMS alerts: OFF (save a number in the app: Settings > Alert number)");
   Serial.printf("Sensors fitted: temp=%d current=%d voltage=%d level=%d (config.h HAS_*; unfitted = ignored, shown as null)\n",
     HAS_TEMP_SENSOR, HAS_CURRENT_SENSOR, HAS_VOLTAGE_SENSOR, HAS_LEVEL_SENSOR);
-  Serial.printf("Relay: ACTIVE_LOW=%d. At boot (cutoff) the relay module's LED must be OFF; it clicks ON ~5 s later when all fitted sensors are valid. If it is the other way round, flip RELAY_ACTIVE_LOW in config.h.\n", (int)RELAY_ACTIVE_LOW);
+  Serial.printf("Relay: ACTIVE_LOW=%d. At boot (cutoff) the relay module's LED must be OFF; it clicks ON ~5 s later when all fitted sensors are valid. If it is the other way round, hold the BOOT button for 3 s: the polarity flips, is saved and the board restarts.\n", (int)actuators.activeLow());
 #if ENABLE_BLE
   ble.begin();
   Serial.println("BLE: advertising as " BLE_DEVICE_NAME " (monitor over Bluetooth)");
@@ -2200,6 +2230,16 @@ void setup() {
 
 void loop() {
   if (tripNv >= 0) { const int v = tripNv; tripNv = -1; prefs.putBool("trip", v == 1); }
+  static uint32_t flipSince = 0;
+  if (digitalRead(RELAY_FLIP_PIN) == LOW) {
+    if (!flipSince) flipSince = millis();
+    else if ((uint32_t)(millis() - flipSince) >= RELAY_FLIP_HOLD_MS) {
+      Preferences rp; rp.begin("relay", false); rp.putBool("al", !actuators.activeLow()); rp.end();
+      Serial.println("RELAY polarity flipped and saved. Restarting...");
+      for (int i = 0; i < 1000 && digitalRead(RELAY_FLIP_PIN) == LOW; i++) delay(10);   // release first: GPIO0 held low at reset = download mode
+      delay(200); ESP.restart();
+    }
+  } else flipSince = 0;
   server.handleClient();        // phone is optional; protection runs in its own task and never waits for this
   delay(2);
 }

@@ -90,7 +90,9 @@ constexpr bool RELAY_ACTIVE_LOW = true;    // most 1-channel modules are active-
 // then stays ON even when the firmware says "cut". With this set (and ACTIVE_LOW) the cut state releases the pin
 // (high-impedance, the module's own pull-up switches it OFF) and the ON state drives LOW. Works with 3.3V and 5V modules.
 constexpr bool RELAY_OPEN_DRAIN_OFF = true;
-constexpr bool FLAME_ACTIVE_LOW = true;    // most flame modules pull LOW on flame
+constexpr int  RELAY_FLIP_PIN = 0;           // BOOT button: hold RELAY_FLIP_HOLD_MS while running = flip relay polarity (saved in flash)
+constexpr uint32_t RELAY_FLIP_HOLD_MS = 3000;
+constexpr bool FLAME_ACTIVE_LOW = true;    // only the start value: the real flame polarity is learned at boot    // most flame modules pull LOW on flame
 constexpr bool BUZZER_ACTIVE_HIGH = true;
 
 // ---------- Timing -----------------------------------------------------------

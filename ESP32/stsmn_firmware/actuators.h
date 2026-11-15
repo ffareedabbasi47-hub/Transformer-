@@ -10,13 +10,14 @@
 class Actuators {
  public:
   // Call FIRST in setup(): put the relay into cutoff before anything else.
-  void begin() {
-    if (RELAY_USES_RELEASE) {
+  void begin(bool activeLow = RELAY_ACTIVE_LOW) {
+    activeLow_ = activeLow;
+    if (useRelease()) {
       pinMode(PIN_RELAY, INPUT_PULLUP);   // released = cutoff (weak pull-up holds the pin high, the module's own pull-up keeps the relay OFF)
     } else {
       // Latch the CUT level into the output register BEFORE the pin becomes an output, so the relay never
       // sees a pulse of the "energised" level during boot (relevant for active-low modules).
-      digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? HIGH : LOW);
+      digitalWrite(PIN_RELAY, activeLow_ ? HIGH : LOW);
       pinMode(PIN_RELAY, OUTPUT);
     }
     relayAllowed_ = false;
@@ -29,23 +30,24 @@ class Actuators {
   }
 
   void setRelayAllowed(bool allow) {
-    if (RELAY_USES_RELEASE) {
+    if (useRelease()) {
       if (allow && !relayAllowed_) { pinMode(PIN_RELAY, OUTPUT); digitalWrite(PIN_RELAY, LOW); }   // coil energised
       else if (!allow) { digitalWrite(PIN_RELAY, HIGH); pinMode(PIN_RELAY, INPUT_PULLUP); }          // released = cutoff, pin held high
     } else {
-      const int onLevel  = RELAY_ACTIVE_LOW ? LOW : HIGH;   // coil energized = supply allowed
-      const int offLevel = RELAY_ACTIVE_LOW ? HIGH : LOW;
+      const int onLevel  = activeLow_ ? LOW : HIGH;   // coil energized = supply allowed
+      const int offLevel = activeLow_ ? HIGH : LOW;
       digitalWrite(PIN_RELAY, allow ? onLevel : offLevel);
     }
     relayAllowed_ = allow;
   }
   bool relayAllowed() const { return relayAllowed_; }
+  bool activeLow() const { return activeLow_; }
 
   // True if the relay pin no longer reads back the level we commanded.
   bool relayMismatch() const {
-    if (RELAY_USES_RELEASE) return relayAllowed_ && digitalRead(PIN_RELAY) != LOW;   // a released pin has no level to compare
-    const int onLevel  = RELAY_ACTIVE_LOW ? LOW : HIGH;
-    const int offLevel = RELAY_ACTIVE_LOW ? HIGH : LOW;
+    if (useRelease()) return relayAllowed_ && digitalRead(PIN_RELAY) != LOW;   // a released pin has no level to compare
+    const int onLevel  = activeLow_ ? LOW : HIGH;
+    const int offLevel = activeLow_ ? HIGH : LOW;
     return digitalRead(PIN_RELAY) != (relayAllowed_ ? onLevel : offLevel);
   }
 
@@ -59,7 +61,8 @@ class Actuators {
   }
 
  private:
-  static constexpr bool RELAY_USES_RELEASE = RELAY_ACTIVE_LOW && RELAY_OPEN_DRAIN_OFF;
+  bool useRelease() const { return activeLow_ && RELAY_OPEN_DRAIN_OFF; }
+  bool activeLow_ = RELAY_ACTIVE_LOW;
   void setBuzzer(bool on) { digitalWrite(PIN_BUZZER, (on == BUZZER_ACTIVE_HIGH) ? HIGH : LOW); }
   void allLeds(bool on) {
     digitalWrite(PIN_LED_GREEN, on); digitalWrite(PIN_LED_YELLOW, on); digitalWrite(PIN_LED_RED, on);

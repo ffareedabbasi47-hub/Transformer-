@@ -69,7 +69,7 @@ class SensorHub {
     float sum = 0;
     for (int i = 0; i < FLAME_OVERSAMPLE; i++) sum += (float)analogReadMilliVolts(PIN_FLAME_AO);
     flameDet_.feed(sum / FLAME_OVERSAMPLE);
-    flameDet_.feedDo(digitalRead(PIN_FLAME_DO) == (FLAME_ACTIVE_LOW ? LOW : HIGH));
+    flameDet_.feedDo(flameDoActive());
     if (lastFeedUs_ != 0) {
       const float dt = (float)(uint32_t)(us - lastFeedUs_);
       if (dt > 0 && dt < 200000.0f) feedPeriodUs_ += 0.05f * (dt - feedPeriodUs_);
@@ -172,21 +172,14 @@ class SensorHub {
     r_.mq2Ready = mq2Ready_;
 
     // --- Flame: digital input, debounced ---
-    bool raw = digitalRead(PIN_FLAME_DO) == (FLAME_ACTIVE_LOW ? LOW : HIGH);
+    bool raw = flameDoActive();
     if (raw) { if (flameCount_ < 100) flameCount_++; } else flameCount_ = 0;
     const bool flameDo = flameCount_ >= FLAME_DEBOUNCE_CYCLES;
     int fp = flameDo ? 100 : 0;                        // digital output only (used while AO is unusable)
     bool flameCrit = flameDo;
     if (HAS_FLAME_ANALOG) {                            // AO is primary, DO supports it (flame_detect.h)
       const FlameOut fo = flameDet_.evaluate(now, flameDo);
-      if (fo.aoUsable) { fp = fo.pct; flameCrit = fo.critical; }
-      else {
-        if (flameDo && flameDet_.doChatterNow()) { if (fbChatter_ < 100) fbChatter_++; } else fbChatter_ = 0;
-        if (fbChatter_ >= 2) { fbActive_ = true; fbHoldUntil_ = now + FLAME_FALLBACK_HOLD_MS; }
-        if (fbActive_ && (int32_t)(now - fbHoldUntil_) >= 0) fbActive_ = false;
-        flameCrit = fbActive_;
-        fp = flameCrit ? 100 : 0;
-      }
+      if (fo.aoUsable) { if (fo.pct > fp) fp = fo.pct; flameCrit = fo.critical || flameDo; }
       flameLog(fo, flameDo);
       flameDiag_ = fo; flameDiagDo_ = flameDo;
     }
@@ -209,6 +202,20 @@ class SensorHub {
   }
 
  private:
+  // DO polarity is learned at boot: the level the module shows while nothing burns is "no flame", the opposite level is "flame".
+  // This works for active-low and active-high modules without editing config.h. Detection is off for the first ~3 s while learning.
+  bool flameDoActive() {
+    const int lv = digitalRead(PIN_FLAME_DO);
+    if (flameLearnN_ < FLAME_LEARN_CYCLES_) {
+      if (lv == HIGH) flameLearnHigh_++;
+      if (++flameLearnN_ == FLAME_LEARN_CYCLES_) flameActiveHigh_ = flameLearnHigh_ < FLAME_LEARN_CYCLES_ / 2;
+      return false;
+    }
+    return lv == (flameActiveHigh_ ? HIGH : LOW);
+  }
+  static constexpr int FLAME_LEARN_CYCLES_ = 12;
+  int flameLearnN_ = 0, flameLearnHigh_ = 0;
+  bool flameActiveHigh_ = !FLAME_ACTIVE_LOW;
   void flameLog(const FlameOut& fo, bool doOn) {
     if (!FLAME_AO_CALIBRATED && !flameWarned_) {
       flameWarned_ = true;

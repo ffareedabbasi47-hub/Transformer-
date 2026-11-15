@@ -125,7 +125,7 @@ constexpr uint32_t COMM_TASK_STACK     = 8192;     // GPS + SMS task (low priori
 // ---------- Relay polarity (VERIFY ON YOUR MODULE!) --------------------------
 // Logical meaning is fixed: relay=true -> supply allowed, relay=false -> cutoff.
 // Wire the load through COM + NO so that a dead/unpowered ESP32 = cutoff.
-constexpr bool RELAY_ACTIVE_LOW = false;   // measured on the demo board: pin HIGH = relay ON (supply allowed), pin LOW = relay OFF (cutoff)
+constexpr bool RELAY_ACTIVE_LOW = true;    // pin LOW = relay ON (supply allowed); cutoff = pin released/floating (3.3V HIGH cannot switch a 5V active-low module off)
 // 5V relay modules driven from the ESP32's 3.3V: a plain HIGH is NOT high enough for many active-low modules, the relay
 // then stays ON even when the firmware says "cut". With this set (and ACTIVE_LOW) the cut state releases the pin
 // (high-impedance, the module's own pull-up switches it OFF) and the ON state drives LOW. Works with 3.3V and 5V modules.
@@ -1130,7 +1130,7 @@ class Actuators {
   void begin(bool activeLow = RELAY_ACTIVE_LOW) {
     activeLow_ = activeLow;
     if (useRelease()) {
-      pinMode(PIN_RELAY, INPUT_PULLUP);   // released = cutoff (weak pull-up holds the pin high, the module's own pull-up keeps the relay OFF)
+      pinMode(PIN_RELAY, INPUT);   // released = cutoff: truly floating (no pull-up), so a 5V module's own pull-up/opto sees no current and the relay drops
     } else {
       // Latch the CUT level into the output register BEFORE the pin becomes an output, so the relay never
       // sees a pulse of the "energised" level during boot (relevant for active-low modules).
@@ -1149,7 +1149,7 @@ class Actuators {
   void setRelayAllowed(bool allow) {
     if (useRelease()) {
       if (allow && !relayAllowed_) { pinMode(PIN_RELAY, OUTPUT); digitalWrite(PIN_RELAY, LOW); }   // coil energised
-      else if (!allow) { digitalWrite(PIN_RELAY, HIGH); pinMode(PIN_RELAY, INPUT_PULLUP); }          // released = cutoff, pin held high
+      else if (!allow) { pinMode(PIN_RELAY, INPUT); }          // released (floating) = cutoff; no 3.3V pull-up that could keep the opto LED half on
     } else {
       const int onLevel  = activeLow_ ? LOW : HIGH;   // coil energized = supply allowed
       const int offLevel = activeLow_ ? HIGH : LOW;
@@ -2170,7 +2170,7 @@ static void startWatchdog() {
 void setup() {
   {
     Preferences rp; rp.begin("relay", false);
-    const bool al = rp.getBool("pol", RELAY_ACTIVE_LOW);   // polarity saved by the BOOT-button flip (hold 3 s while running)
+    const bool al = rp.getBool("pl2", RELAY_ACTIVE_LOW);   // polarity saved by the BOOT-button flip (hold 3 s while running)
     rp.end();
     pinMode(RELAY_FLIP_PIN, INPUT_PULLUP);
     actuators.begin(al);        // relay -> cutoff before anything else
@@ -2234,7 +2234,7 @@ void loop() {
   if (digitalRead(RELAY_FLIP_PIN) == LOW) {
     if (!flipSince) flipSince = millis();
     else if ((uint32_t)(millis() - flipSince) >= RELAY_FLIP_HOLD_MS) {
-      Preferences rp; rp.begin("relay", false); rp.putBool("pol", !actuators.activeLow()); rp.end();
+      Preferences rp; rp.begin("relay", false); rp.putBool("pl2", !actuators.activeLow()); rp.end();
       Serial.println("RELAY polarity flipped and saved. Restarting...");
       for (int i = 0; i < 1000 && digitalRead(RELAY_FLIP_PIN) == LOW; i++) delay(10);   // release first: GPIO0 held low at reset = download mode
       delay(200); ESP.restart();

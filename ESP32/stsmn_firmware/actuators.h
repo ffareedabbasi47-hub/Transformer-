@@ -13,7 +13,7 @@ class Actuators {
   void begin(bool activeLow = RELAY_ACTIVE_LOW) {
     activeLow_ = activeLow;
     if (useRelease()) {
-      pinMode(PIN_RELAY, INPUT_PULLUP);   // released = cutoff (weak pull-up holds the pin high, the module's own pull-up keeps the relay OFF)
+      pinMode(PIN_RELAY, INPUT);   // released = cutoff: truly floating (no pull-up), so a 5V module's own pull-up/opto sees no current and the relay drops
     } else {
       // Latch the CUT level into the output register BEFORE the pin becomes an output, so the relay never
       // sees a pulse of the "energised" level during boot (relevant for active-low modules).
@@ -32,7 +32,7 @@ class Actuators {
   void setRelayAllowed(bool allow) {
     if (useRelease()) {
       if (allow && !relayAllowed_) { pinMode(PIN_RELAY, OUTPUT); digitalWrite(PIN_RELAY, LOW); }   // coil energised
-      else if (!allow) { digitalWrite(PIN_RELAY, HIGH); pinMode(PIN_RELAY, INPUT_PULLUP); }          // released = cutoff, pin held high
+      else if (!allow) { pinMode(PIN_RELAY, INPUT); }          // released (floating) = cutoff; no 3.3V pull-up that could keep the opto LED half on
     } else {
       const int onLevel  = activeLow_ ? LOW : HIGH;   // coil energized = supply allowed
       const int offLevel = activeLow_ ? HIGH : LOW;

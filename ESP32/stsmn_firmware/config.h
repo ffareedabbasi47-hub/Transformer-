@@ -85,7 +85,7 @@ constexpr uint32_t COMM_TASK_STACK     = 8192;     // GPS + SMS task (low priori
 // ---------- Relay polarity (VERIFY ON YOUR MODULE!) --------------------------
 // Logical meaning is fixed: relay=true -> supply allowed, relay=false -> cutoff.
 // Wire the load through COM + NO so that a dead/unpowered ESP32 = cutoff.
-constexpr bool RELAY_ACTIVE_LOW = false;   // measured on the demo board: pin HIGH = relay ON (supply allowed), pin LOW = relay OFF (cutoff)
+constexpr bool RELAY_ACTIVE_LOW = true;    // pin LOW = relay ON (supply allowed); cutoff = pin released/floating (3.3V HIGH cannot switch a 5V active-low module off)
 // 5V relay modules driven from the ESP32's 3.3V: a plain HIGH is NOT high enough for many active-low modules, the relay
 // then stays ON even when the firmware says "cut". With this set (and ACTIVE_LOW) the cut state releases the pin
 // (high-impedance, the module's own pull-up switches it OFF) and the ON state drives LOW. Works with 3.3V and 5V modules.

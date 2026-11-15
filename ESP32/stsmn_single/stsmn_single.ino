@@ -927,6 +927,15 @@ class SensorHub {
   int flameRateHz() const { return feedPeriodUs_ > 1.0f ? (int)(1000000.0f / feedPeriodUs_ + 0.5f) : 0; }
   bool flameDo() const { return flameDiagDo_; }
   bool flameLearned() const { return flameDet_.learned(); }
+  // Re-zero ACS712 (supply may sag when the relay switches on). Only accepted if the
+  // residual is small (<1 A), so a real heavy load is never zeroed away.
+  void settleZero() {
+    float m = 0;
+    for (int i = 0; i < 100; i++) { m += readAvgMv(PIN_ACS712, 4); delay(2); }
+    m /= 100.0f;
+    float resid = fabsf(m - zeroAdcMv_) / (ACS_MV_PER_A * ACS_DIVIDER_FACTOR);
+    if (resid < 1.0f && m >= ACS_ZERO_MIN_MV && m <= ACS_ZERO_MAX_MV) { zeroAdcMv_ = m; currentAvg_.reset(); }
+  }
   bool flameConfirmed() const { return flameDet_.confirmed(); }
 
   FlameTuning& flameTuning() { return flameDet_.tune; }
@@ -2004,6 +2013,10 @@ static void protectionCycle(uint32_t now) {
   // Supply allowed only when armed (boot check + stable valid sensors) and never in EMERGENCY.
   const bool allow = relayGate.update(now, lastRisk.status, lastRisk.sensorFault, bootHold);
   actuators.setRelayAllowed(allow);
+  { static uint32_t onSince = 0; static bool zeroed = false;
+    if (!allow) { onSince = 0; zeroed = false; }
+    else if (!onSince) onSince = now ? now : 1;
+    else if (!zeroed && (uint32_t)(now - onSince) >= 4000) { sensors.settleZero(); zeroed = true; } }
   alarmOn = (lastRisk.status == Status::EMERGENCY);
 
   // SMS alert request (the comm task sends it; nothing here waits for the modem).

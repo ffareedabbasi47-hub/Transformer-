@@ -457,6 +457,10 @@ static void protectionCycle(uint32_t now) {
   // Supply allowed only when armed (boot check + stable valid sensors) and never in EMERGENCY.
   const bool allow = relayGate.update(now, lastRisk.status, lastRisk.sensorFault, bootHold);
   actuators.setRelayAllowed(allow);
+  { static uint32_t onSince = 0; static bool zeroed = false;
+    if (!allow) { onSince = 0; zeroed = false; }
+    else if (!onSince) onSince = now ? now : 1;
+    else if (!zeroed && (uint32_t)(now - onSince) >= 4000) { sensors.settleZero(); zeroed = true; } }
   alarmOn = (lastRisk.status == Status::EMERGENCY);
 
   // SMS alert request (the comm task sends it; nothing here waits for the modem).

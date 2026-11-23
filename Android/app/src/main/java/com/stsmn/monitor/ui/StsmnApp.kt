@@ -81,6 +81,7 @@ fun StsmnApp(vm: MainViewModel) {
     val events by vm.events.collectAsStateWithLifecycle()
     val contactStatus by vm.contactStatus.collectAsStateWithLifecycle()
     val whatsappStatus by vm.whatsappStatus.collectAsStateWithLifecycle()
+    val smsStatus by vm.smsStatus.collectAsStateWithLifecycle()
     val appContext = LocalContext.current
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.connect() }
@@ -180,6 +181,8 @@ fun StsmnApp(vm: MainViewModel) {
                         onOpenProfile = { tab = Tab.USER.ordinal },
                         contactStatus = contactStatus,
                         whatsappStatus = whatsappStatus,
+                        smsStatus = smsStatus,
+                        onTestSms = vm::sendTestSms,
                         onSaveContact = vm::saveAlertContact,
                         flameTuning = vm.flameTuning.collectAsStateWithLifecycle().value,
                         flameLive = vm.flameLive.collectAsStateWithLifecycle().value,

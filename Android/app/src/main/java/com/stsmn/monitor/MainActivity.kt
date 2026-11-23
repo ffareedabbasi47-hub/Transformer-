@@ -17,10 +17,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent { StsmnApp(viewModel) }
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {  }
-                .launch(Manifest.permission.POST_NOTIFICATIONS)
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            add(Manifest.permission.SEND_SMS)
         }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+            .launch(wanted.toTypedArray())
     }
 
     override fun onStart() {

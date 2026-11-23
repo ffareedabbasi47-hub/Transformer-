@@ -64,4 +64,10 @@ object AppConfig {
     const val MAP_INTERNET_CHECK_MS = 5000L
 
     const val MAX_TEXT_LENGTH = 40
+
+    const val SMS_RISK_LIMIT = 80
+    const val SMS_SENSOR_DANGER_PCT = 50
+    const val DEFAULT_SMS_COOLDOWN_MS = 5 * 60_000L
+    val SMS_COOLDOWN_CHOICES_MS = listOf(2 * 60_000L, 5 * 60_000L, 10 * 60_000L)
+    const val SMS_RETRY_BACKOFF_MS = 30_000L
 }

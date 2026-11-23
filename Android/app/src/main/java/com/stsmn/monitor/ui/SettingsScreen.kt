@@ -29,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,6 +65,8 @@ fun SettingsScreen(
     onOpenProfile: () -> Unit,
     contactStatus: String?,
     whatsappStatus: String?,
+    smsStatus: String?,
+    onTestSms: () -> Unit,
     onSaveContact: (String, String) -> String?,
     flameTuning: com.stsmn.monitor.domain.FlameTuning?,
     flameLive: com.stsmn.monitor.domain.FlameLive?,
@@ -76,6 +79,9 @@ fun SettingsScreen(
     var espTok by rememberSaveable { mutableStateOf(settings.espToken) }
     var phoneText by rememberSaveable { mutableStateOf(settings.alertPhone) }
     var waKeyText by rememberSaveable { mutableStateOf(settings.whatsappKey) }
+    val smsContext = androidx.compose.ui.platform.LocalContext.current
+    var smsGranted by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(smsContext, android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    val smsPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { smsGranted = it }
     var contactErr by rememberSaveable { mutableStateOf<String?>(null) }
     var host by rememberSaveable { mutableStateOf(settings.deviceHost) }
     var blePw by rememberSaveable { mutableStateOf(settings.blePassword) }
@@ -197,13 +203,30 @@ fun SettingsScreen(
         SectionLabel("Flame sensor (ESP32 par live)")
         FlameTuningCard(flameTuning, flameLive, flameStatus, live.connection == com.stsmn.monitor.domain.ConnectionState.LIVE || live.connection == com.stsmn.monitor.domain.ConnectionState.STALE, onRefreshFlame, onPushFlame)
 
-        SectionLabel("Alert number (SMS + WhatsApp)")
+        SectionLabel("Emergency number (silent SMS)")
         AppCard {
             Text(
-                "Yaha apna mobile number save karo. EMERGENCY me ESP32 apne SIM module se is number par SMS bhejta hai (2G SIM aur balance chahiye), " +
-                    "aur app usi number par WhatsApp message tayyar karti hai. Number sirf ESP32 me aur is app me store hota hai.",
+                "Yaha koi bhi mobile number save karo. EMERGENCY (ya risk 80 se upar) hone par ye phone bina SMS screen khole apne aap is number par alert SMS bhejta hai " +
+                    "(is phone me SIM aur balance chahiye). Number sirf is phone ki app me store hota hai.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Silent SMS alert", fontWeight = FontWeight.SemiBold)
+                Switch(checked = settings.smsEnabled, onCheckedChange = { v -> onUpdate { it.copy(smsEnabled = v) } })
+            }
+            Text("Dobara SMS kitni der baad", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppConfig.SMS_COOLDOWN_CHOICES_MS.forEach { ms ->
+                    FilterChip(selected = settings.smsCooldownMs == ms, onClick = { onUpdate { it.copy(smsCooldownMs = ms) } }, label = { Text("${ms / 60_000L} min") })
+                }
+            }
+            if (!smsGranted) {
+                Text("SMS permission nahi mili, jab tak allow nahi karoge SMS nahi jayega.", fontSize = 13.sp, color = StsmnColors.Emergency, modifier = Modifier.padding(top = 8.dp))
+                OutlinedButton(onClick = { smsPermLauncher.launch(android.Manifest.permission.SEND_SMS) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("SMS permission do") }
+            } else {
+                OutlinedButton(onClick = onTestSms, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Test SMS bhejo") }
+            }
+            smsStatus?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             OutlinedTextField(
                 value = phoneText, onValueChange = { phoneText = it.take(20); contactErr = null },
                 label = { Text("Mobile number") }, placeholder = { Text("75050 45948  ya  +91 75050 45948") }, singleLine = true,
@@ -220,17 +243,13 @@ fun SettingsScreen(
             Text(
                 "WhatsApp app khud bhejti hai (koi button nahi), jab app khuli ho aur phone me internet ho. Ye free callmebot.com service se hota hai. " +
                     "Wahan ek baar setup karna padta hai: is number ki key lo aur upar paste karo. " +
-                    "Us service ko number aur alert ka text dikhta hai. Key ke bina sirf ESP32 ka SMS jayega.",
+                    "Us service ko number aur alert ka text dikhta hai. Key ke bina sirf SMS jayega.",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
             )
             Button(onClick = { contactErr = onSaveContact(phoneText, waKeyText) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Number save karo") }
             contactErr?.let { Text(it, color = StsmnColors.Emergency, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             contactStatus?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             whatsappStatus?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
-            live.deviceAlertPhone?.let {
-                Text(if (it.isEmpty()) "ESP32 me abhi tak SMS number save nahi hai." else "ESP32 ka SMS number: $it",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-            }
         }
 
         SectionLabel("Realtime cloud (saare transformer live)")

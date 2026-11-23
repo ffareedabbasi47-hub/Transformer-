@@ -13,6 +13,8 @@ import com.stsmn.monitor.data.StsmnRepository
 import com.stsmn.monitor.data.WifiNetworkBinder
 import com.stsmn.monitor.data.FetchResult
 import com.stsmn.monitor.data.WhatsAppSender
+import com.stsmn.monitor.data.SmsSender
+import com.stsmn.monitor.domain.SmsAlert
 import com.stsmn.monitor.domain.AlertContact
 import com.stsmn.monitor.domain.FlameLive
 import com.stsmn.monitor.domain.FlameTuning
@@ -46,6 +48,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastPublishedSeq = -1L
     private val notifier = AlertNotifier(app)
     private val whatsApp = WhatsAppSender(app)
+    private val smsSender = SmsSender(app)
+    private val smsRetryAfter = mutableMapOf<String, Long>()
+    private val _smsStatus = MutableStateFlow<String?>(null)
+    val smsStatus: StateFlow<String?> = _smsStatus.asStateFlow()
     private val _contactStatus = MutableStateFlow<String?>(null)
     val contactStatus: StateFlow<String?> = _contactStatus.asStateFlow()
     private val _whatsappStatus = MutableStateFlow<String?>(null)
@@ -91,7 +97,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private var lastContactSyncMs = 0L
     private val alertLevels = mutableMapOf<String, SystemStatus>()
 
     private var wantConnected = false
@@ -113,6 +118,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 now.forEach { (id, v) ->
                     val prev = alertLevels[id]
                     val level = v.first
+                    if (SmsAlert.shouldAlert(level, v.second)) sendSmsIfDue(id, level, v.second, v.third)
                     if (level == prev) return@forEach
                     alertLevels[id] = level
                     when (level) {
@@ -135,17 +141,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         viewModelScope.launch {
             live.collect { l ->
-                val phone = settings.value.alertPhone
-                val dev = l.deviceAlertPhone
-                if (phone.isEmpty() || l.connection != ConnectionState.LIVE || dev == null) return@collect
-                if (dev == AlertContact.mask(phone)) return@collect
-                if (SystemClock.elapsedRealtime() - lastContactSyncMs < 20_000L) return@collect
-                syncContactToDevice(phone)
-            }
-        }
-
-        viewModelScope.launch {
-            live.collect { l ->
                 val st = l.status ?: return@collect
                 if (l.connection != ConnectionState.LIVE || st.seq == lastPublishedSeq) return@collect
                 lastPublishedSeq = st.seq
@@ -162,9 +157,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val phone = if (trimmed.isEmpty()) "" else AlertContact.normalize(trimmed)
             ?: return "Ye sahi mobile number nahi hai. Jaise: 75050 45948 ya +91 75050 45948"
         updateSettings { it.copy(alertPhone = phone, whatsappKey = whatsappKey.trim()) }
-        if (phone.isEmpty()) { _contactStatus.value = "Alert number app se hata diya. ESP32 se bhi hata rahe hain..." }
-        else _contactStatus.value = "App me save ho gaya: ${AlertContact.mask(phone)}. ESP32 ko bhej rahe hain..."
-        syncContactToDevice(phone)
+        _contactStatus.value = if (phone.isEmpty()) "Alert number hata diya. SMS band."
+            else "Number save ho gaya: ${AlertContact.mask(phone)}. EMERGENCY me SMS isi phone se apne aap jayega."
         val key = whatsappKey.trim()
         if (phone.isNotEmpty() && key.isNotEmpty()) viewModelScope.launch {
             val err = whatsApp.send(phone, "STSMN: automatic WhatsApp alerts are connected to this number.", key)
@@ -184,14 +178,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _whatsappStatus.value = "WhatsApp alert nahi bhej paye (internet aur key check karo)."
     }
 
-    private fun syncContactToDevice(phone: String) {
-        lastContactSyncMs = SystemClock.elapsedRealtime()
-        viewModelScope.launch {
-            _contactStatus.value = when (val r = repository.sendAlertPhone(phone)) {
-                is FetchResult.Body -> if (phone.isEmpty()) "ESP32 par SMS band kar diya." else "ESP32 par SMS number save ho gaya: ${AlertContact.mask(phone)}. SMS aur WhatsApp alert isi number par jayenge."
-                is FetchResult.Failure -> "App me save ho gaya. ESP32 tak pahunch nahi paye (${r.message}); app connect hote hi apne aap bhej diya jayega."
-            }
+    private fun sendSmsIfDue(id: String, status: SystemStatus, risk: Int?, supplyCut: Boolean?) {
+        val cfg = settings.value
+        if (!cfg.smsEnabled || cfg.alertPhone.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (!SmsAlert.isDue(smsSender.lastSent(id), now, cfg.smsCooldownMs)) return
+        val tick = SystemClock.elapsedRealtime()
+        if (tick < (smsRetryAfter[id] ?: 0L)) return
+        val st = live.value.status
+        val text = if (st != null && id == SmsAlert.shortId(st.deviceId)) SmsAlert.message(st) else SmsAlert.basicMessage(id, status, risk, supplyCut)
+        val err = smsSender.send(cfg.alertPhone, text)
+        if (err == null) {
+            smsSender.markSent(id, now)
+            smsRetryAfter.remove(id)
+            _smsStatus.value = "SMS alert bhej diya ($id) -> ${AlertContact.mask(cfg.alertPhone)}. Agla SMS ${cfg.smsCooldownMs / 60_000L} minute baad hi jayega."
+        } else {
+            smsRetryAfter[id] = tick + AppConfig.SMS_RETRY_BACKOFF_MS
+            _smsStatus.value = "SMS nahi gaya: $err"
         }
+    }
+
+    fun sendTestSms() {
+        val cfg = settings.value
+        if (cfg.alertPhone.isEmpty()) { _smsStatus.value = "Pehle mobile number save karo."; return }
+        val err = smsSender.send(cfg.alertPhone, "STSMN test: silent SMS alert chal raha hai.")
+        _smsStatus.value = if (err == null) "Test SMS bhej diya: ${AlertContact.mask(cfg.alertPhone)}" else "Test SMS nahi gaya: $err"
     }
 
     fun connect() { wantConnected = true; repository.start() }

@@ -27,6 +27,7 @@ import androidx.lifecycle.viewModelScope
 import com.stsmn.monitor.data.FleetRepository
 import com.stsmn.monitor.domain.ConnectionState
 import com.stsmn.monitor.domain.LocationSource
+import com.stsmn.monitor.domain.SiteLocationRules
 import com.stsmn.monitor.domain.FleetLink
 import com.stsmn.monitor.domain.SystemStatus
 import kotlinx.coroutines.flow.combine
@@ -186,7 +187,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tick = SystemClock.elapsedRealtime()
         if (tick < (smsRetryAfter[id] ?: 0L)) return
         val st = live.value.status
-        val text = if (st != null && id == SmsAlert.shortId(st.deviceId)) SmsAlert.message(st) else SmsAlert.basicMessage(id, status, risk, supplyCut)
+        val text = if (st != null && id == SmsAlert.shortId(st.deviceId)) SmsAlert.message(st, alertLocation(cfg), now) else SmsAlert.basicMessage(id, status, risk, supplyCut)
         val err = smsSender.send(cfg.alertPhone, text)
         if (err == null) {
             smsSender.markSent(id, now)
@@ -196,6 +197,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             smsRetryAfter[id] = tick + AppConfig.SMS_RETRY_BACKOFF_MS
             _smsStatus.value = "SMS nahi gaya: $err"
         }
+    }
+
+    private fun alertLocation(cfg: AppSettings): SmsAlert.AlertLocation? {
+        live.value.gps?.let { return SmsAlert.AlertLocation(it.lat, it.lng, "GPS(" + it.sats + " sats)") }
+        val lat = cfg.siteLat
+        val lng = cfg.siteLng
+        if (lat == null || lng == null || !SiteLocationRules.isValid(lat, lng)) return null
+        return SmsAlert.AlertLocation(lat, lng, if (cfg.siteSource == LocationSource.DEMO) "Demo site" else "Site")
     }
 
     fun sendTestSms() {

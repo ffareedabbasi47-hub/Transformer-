@@ -25,14 +25,37 @@ object SmsAlert {
         if (s.oilLow || (oil != null && oil < AppConfig.OIL_LOW_PERCENT)) add(if (oil != null) "Oil Level $oil%" else "Oil Level")
     }
 
-    fun message(s: StsmnStatus): String = buildString {
-        append("STSMN ALERT ").append(shortId(s.deviceId)).append(": ")
+    data class AlertLocation(val lat: Double, val lng: Double, val label: String)
+
+    fun message(s: StsmnStatus, loc: AlertLocation?, nowMs: Long): String = buildString {
+        val limit = AppConfig.SMS_SENSOR_DANGER_PCT
+        val danger = dangerSensors(s)
+        append("STSMN ALERT ").append(shortId(s.deviceId)).append('\n')
         append(if (s.status == SystemStatus.EMERGENCY) "EMERGENCY" else "HIGH RISK")
-        append(". Risk ").append(s.risk).append("/100.")
-        val d = dangerSensors(s)
-        append(" Danger: ").append(if (d.isEmpty()) "check app" else d.joinToString(", ")).append(".")
-        append(if (s.relay) " Supply ON." else " Supply cut off.")
+        append(" | Risk ").append(s.risk).append("/100\n")
+        append("Danger: ").append(if (danger.isEmpty()) "check app" else danger.joinToString(", ") { it.substringBefore(' ') }).append('\n')
+        append("Temp: ").append(s.temperature?.let { f1(it) + "C" } ?: "N/A").append(flag(s.tempPct, limit)).append('\n')
+        append("Current: ").append(s.current?.let { f2(abs(it)) + "A" } ?: "N/A").append(flag(s.currentPct, limit)).append('\n')
+        append("Voltage: ").append(s.voltage?.let { f1(it) + "V" } ?: "N/A").append(flag(s.voltagePct, limit)).append('\n')
+        append("Gas/Smoke: ").append(if (s.smoke) "DETECTED" else "Normal").append('\n')
+        append("Flame: ").append(if (s.flame) "DETECTED" else "Normal").append('\n')
+        append("Oil: ").append(s.oilLevel?.let { "$it%" } ?: "N/A").append(if (s.oilLow) " LOW" else "").append('\n')
+        append("Supply: ").append(if (s.relay) "ON" else "CUT OFF").append('\n')
+        val why = ascii(s.reason).trim()
+        if (why.isNotEmpty() && !why.equals("OK", ignoreCase = true)) append("Cause: ").append(why.take(60)).append('\n')
+        if (loc != null) {
+            append("Location: ").append(loc.label).append(' ').append(coord(loc.lat)).append(',').append(coord(loc.lng)).append('\n')
+            append("https://maps.google.com/?q=").append(coord(loc.lat)).append(',').append(coord(loc.lng)).append('\n')
+        } else append("Location: not available\n")
+        append("Open STSMN app: ").append(AppConfig.APP_LINK_SCHEME).append(shortId(s.deviceId)).append('\n')
+        if (AppConfig.APP_DOWNLOAD_URL.isNotBlank()) append("Get app: ").append(AppConfig.APP_DOWNLOAD_URL).append('\n')
+        append("Time: ").append(stamp(nowMs))
     }
+
+    private fun flag(pct: Int?, limit: Int) = if ((pct ?: 0) >= limit) " DANGER" else ""
+    private fun ascii(t: String) = t.map { if (it.code in 32..126) it else '?' }.joinToString("")
+    private fun coord(v: Double) = String.format(Locale.US, "%.5f", v)
+    private fun stamp(ms: Long): String = java.text.SimpleDateFormat("dd-MMM HH:mm", Locale.US).format(java.util.Date(ms))
 
     fun basicMessage(id: String, status: SystemStatus, risk: Int?, supplyCut: Boolean?): String = buildString {
         append("STSMN ALERT ").append(shortId(id)).append(": ")

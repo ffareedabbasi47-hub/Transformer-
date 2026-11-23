@@ -65,6 +65,8 @@ object AppConfig {
 
     const val MAX_TEXT_LENGTH = 40
 
+    const val APP_LINK_SCHEME = "stsmn://open/"
+    const val APP_DOWNLOAD_URL = ""
     const val SMS_RISK_LIMIT = 80
     const val SMS_SENSOR_DANGER_PCT = 50
     const val DEFAULT_SMS_COOLDOWN_MS = 5 * 60_000L

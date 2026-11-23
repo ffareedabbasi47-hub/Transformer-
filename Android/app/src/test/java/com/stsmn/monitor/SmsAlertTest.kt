@@ -34,15 +34,33 @@ class SmsAlertTest {
         assertTrue(SmsAlert.isDue(10_000L, 5_000L, cd))
     }
 
-    @Test fun messageNamesDeviceRiskAndDangerSensors() {
-        val m = SmsAlert.message(st(temp = 78.0, tempPct = 100, cur = 0.4, curPct = 100, flame = true, flamePct = 90))
-        assertTrue(m.contains("TR-001"))
-        assertTrue(m.contains("Risk 92/100"))
-        assertTrue(m.contains("Temperature 78.0C"))
-        assertTrue(m.contains("Current 0.40A"))
-        assertTrue(m.contains("Flame"))
-        assertFalse(m.contains("Voltage"))
-        assertTrue(m.contains("Supply cut off"))
+    private val loc = SmsAlert.AlertLocation(26.8467, 80.9462, "GPS(8 sats)")
+
+    @Test fun messageHasAllSensorsLocationAndTime() {
+        val m = SmsAlert.message(st(temp = 78.0, tempPct = 100, cur = 0.4, curPct = 100, flame = true, flamePct = 90), loc, 1_700_000_000_000L)
+        assertTrue(m.contains("STSMN ALERT TR-001"))
+        assertTrue(m.contains("EMERGENCY | Risk 92/100"))
+        assertTrue(m.contains("Danger: Temperature, Current, Flame"))
+        assertTrue(m.contains("Temp: 78.0C DANGER"))
+        assertTrue(m.contains("Current: 0.40A DANGER"))
+        assertTrue(m.contains("Voltage: 3.7V"))
+        assertTrue(m.contains("Gas/Smoke: Normal"))
+        assertTrue(m.contains("Flame: DETECTED"))
+        assertTrue(m.contains("Oil: 60%"))
+        assertTrue(m.contains("Supply: CUT OFF"))
+        assertTrue(m.contains("Location: GPS(8 sats) 26.84670,80.94620"))
+        assertTrue(m.contains("https://maps.google.com/?q=26.84670,80.94620"))
+        assertTrue(m.contains("Open STSMN app: stsmn://open/TR-001"))
+        assertTrue(m.contains("Time: "))
+    }
+
+    @Test fun missingSensorsAndLocationAreStated() {
+        val m = SmsAlert.message(st(temp = null, cur = null, volt = null, oil = null), null, 0L)
+        assertTrue(m.contains("Temp: N/A"))
+        assertTrue(m.contains("Current: N/A"))
+        assertTrue(m.contains("Voltage: N/A"))
+        assertTrue(m.contains("Oil: N/A"))
+        assertTrue(m.contains("Location: not available"))
     }
 
     @Test fun gasVoltageAndOilAreListed() {
@@ -51,10 +69,10 @@ class SmsAlertTest {
     }
 
     @Test fun noDangerSensorFallsBackToCheckApp() {
-        assertTrue(SmsAlert.message(st(risk = 85, status = SystemStatus.WARNING)).contains("Danger: check app."))
+        assertTrue(SmsAlert.message(st(risk = 85, status = SystemStatus.WARNING), null, 0L).contains("Danger: check app"))
     }
 
     @Test fun messageIsAscii() {
-        assertTrue(SmsAlert.message(st(temp = 80.0, tempPct = 100)).all { it.code < 128 })
+        assertTrue(SmsAlert.message(st(temp = 80.0, tempPct = 100), loc, 0L).all { it.code < 128 })
     }
 }

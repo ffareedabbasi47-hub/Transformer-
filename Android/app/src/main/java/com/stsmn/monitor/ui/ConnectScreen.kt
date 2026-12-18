@@ -46,7 +46,7 @@ fun ConnectScreen(live: LiveSnapshot, settings: AppSettings, onConnect: () -> Un
                 )
                 Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
                 Text(
-                    if (settings.useBluetooth) "Bluetooth: switch it on and keep the phone near the ESP32. You do not need the ESP32 Wi-Fi." else "Join the ESP32 Wi-Fi first. Change the device address in Settings.",
+                    if (settings.useBluetooth) "Bluetooth: switch it on and keep the phone near the ESP32. You do not need the ESP32 Wi-Fi." else "V37 uses STSMN-TR001 Wi-Fi. Stay connected without internet. Default address 192.168.4.1.",
                     fontSize = 12.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

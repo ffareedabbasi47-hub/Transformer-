@@ -126,6 +126,7 @@ class StsmnRepository(
                 }
                 is FetchResult.Body -> {
                     handleBody(result.text)
+                    publish()
                     pollGps(s.deviceHost)
                 }
             }
@@ -182,11 +183,13 @@ class StsmnRepository(
         lastGpsPollMs = now
         val r = client.fetchHealth(host)
         if (r is FetchResult.Body) {
-            HealthParser.parseGps(r.text)?.let { lastGps = it; lastGpsElapsedMs = SystemClock.elapsedRealtime() }
+            lastGps = HealthParser.parseGps(r.text)
+            lastGpsElapsedMs = lastGps?.let { SystemClock.elapsedRealtime() }
             lastDevicePhone = HealthParser.parseAlertPhone(r.text)
         }
     }
 
+    suspend fun sensor(name: String): FetchResult = client.sensor(settings.value.deviceHost, name)
     suspend fun flameGet(): FetchResult = client.fetchFlame(settings.value.deviceHost)
     suspend fun flamePost(form: Map<String, String>): FetchResult = client.postFlame(settings.value.deviceHost, form + ("token" to settings.value.espToken))
     suspend fun resetLatch(): FetchResult = client.postReset(settings.value.deviceHost, settings.value.espToken)
@@ -218,7 +221,7 @@ class StsmnRepository(
 
                 val duplicate = prev != null && st.uptimeMs >= prev.uptimeMs && st.seq <= prev.seq
                 if (duplicate) {
-                    duplicates++; lastError = "Dohra packet (seq ${st.seq})"
+                    tracker.onFailure(); duplicates++; lastError = "Dohra packet (seq ${st.seq})"
                 } else {
                     tracker.onValidPacket(SystemClock.elapsedRealtime())
                     lastStatus = st
@@ -249,7 +252,9 @@ class StsmnRepository(
 
     private fun publish() {
         val now = SystemClock.elapsedRealtime()
-        val state = tracker.stateAt(now, staleTimeoutMs())
+        val tracked = tracker.stateAt(now, staleTimeoutMs())
+        val state = if (tracked == ConnectionState.LIVE && tracker.consecutiveFailures > 0)
+            ConnectionState.STALE else tracked
         val live = state == ConnectionState.LIVE
         val deviceId = lastStatus?.deviceId ?: "device"
         if (live && !wasLive) {

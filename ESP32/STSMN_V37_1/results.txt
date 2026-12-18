@@ -1,0 +1,12 @@
+boot missing           1000/1000
+warmup                 1000/1000
+SMS retry/queue        1000/1000
+sensor pipeline        1000/1000
+runtime failure        1000/1000
+current                1000/1000
+temperature            1000/1000
+flame with fault       1000/1000
+stale frame            1000/1000
+oil and smoke          1000/1000
+Scenarios 10000/10000 passed, failed 0, assertions 712127
+64/64 JSON fault masks checked by check.py. 30/30 cross-channel changes verified.

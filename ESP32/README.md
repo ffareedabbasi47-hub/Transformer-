@@ -1,3 +1,9 @@
+# Current firmware
+
+[V37.1 sketch and setup](STSMN_V37_1/) · [Arduino entry point](STSMN_V37_1/STSMN_V37_1.ino)
+
+The following notes describe the legacy firmware only.
+
 # STSMN ESP32 firmware (v1.1)
 
 Low-voltage **educational demonstration** only. Never connect it to 230 V mains or a real distribution transformer.
@@ -26,7 +32,7 @@ Not certified protection equipment. A qualified adult/technician must review any
 | 32 | MQ-2 AO | through 10 k / 20 k divider |
 | 33 | Water-level sensor | powered from 3.3 V (demo: water only) |
 | 25 | Flame DO | internal pull-up (active-low module) |
-| 26 | Relay IN | `RELAY_ACTIVE_LOW` in config.h, verify on your module |
+| 21 | Relay IN | `RELAY_ACTIVE_LOW` in config.h, verify on your module |
 | 18 / 19 / 23 | LED green / yellow / red | |
 | 27 | Active buzzer | |
 | 16 / 17 | GPS NEO-6M: ESP32 RX <- GPS TXD / ESP32 TX -> GPS RXD | UART2, 9600 baud |

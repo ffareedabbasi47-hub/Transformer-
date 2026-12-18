@@ -38,6 +38,17 @@ object StatusParser {
                 val d = v.toDouble()
                 return if (d.isNaN() || d < 0.0 || d > 100.0) null else d.roundToInt()
             }
+            val protocol = if (obj.has("protocol")) obj.long("protocol", 0, 10000).toInt() else 0
+            val modern = protocol >= 37 || obj.has("phase") || obj.has("faultMask")
+            val phase = if (modern) obj.str("phase", 32) else ""
+            val mask = if (modern) obj.long("faultMask", 0, 63).toInt() else 0
+            val states = obj.optJSONObject("sensors")
+            val keys = listOf("temp","current","voltage","smoke","flame","oil")
+            val sensorStates = if (states == null) emptyMap() else keys.associateWith { states.str(it, 32) }
+            fun signal(key: String): Boolean? =
+                if (obj.has(key) && obj.isNull(key)) null else obj.bool(key)
+            val smoke = signal("smoke")
+            val flame = signal("flame")
             val packet = StsmnStatus(
                 deviceId = obj.str("deviceId", 32),
                 fw = obj.str("fw", 16),
@@ -45,21 +56,25 @@ object StatusParser {
                 temperature = temperature,
                 voltage = voltage,
                 current = current,
-                smoke = obj.bool("smoke"),
-                flame = obj.bool("flame"),
+                smoke = smoke,
+                flame = flame,
                 oilLevel = oil?.roundToInt(),
                 risk = obj.long("risk", 0L, 100L).toInt(),
                 status = status,
                 relay = relay,
                 alarm = obj.bool("alarm"),
                 seq = obj.long("seq", 0L, 9_000_000_000_000_000L),
-                smokePct = pct("smoke"), flamePct = pct("flame"), tempPct = pct("temp"),
+                smokePct = pct("smoke").takeIf { smoke != null }, flamePct = pct("flame").takeIf { flame != null }, tempPct = pct("temp"),
                 currentPct = pct("current"), voltagePct = pct("voltage"),
+                protocol = protocol, phase = phase, faultMask = mask, sensorStates = sensorStates,
+                resetReady = modern && obj.bool("resetReady"),
+                flameWritable = !modern && obj.optBoolean("flameWritable", true),
+                trips = obj.optInt("trips", 0).coerceAtLeast(0),
                 latched = obj.optBoolean("latched", false), resetWaitS = obj.optInt("resetWaitS", 0).coerceIn(0, 3600),
                 oilLow = obj.optBoolean("oilLow", false), uncalibrated = obj.optBoolean("uncal", false), reason = obj.optString("reason", "").take(40),
             )
             val anomalies = buildList {
-                if (status == SystemStatus.EMERGENCY && relay) add("Relay fault: EMERGENCY but supply is still ON")
+                if (status == SystemStatus.EMERGENCY && relay) add("Relay fault: EMERGENCY but relay command is ON")
             }
             ParseResult.Valid(packet, anomalies)
         } catch (e: FieldError) {

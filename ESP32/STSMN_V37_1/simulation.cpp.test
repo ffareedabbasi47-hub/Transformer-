@@ -1,0 +1,137 @@
+#include <stdio.h>
+#include <stdint.h>
+#include <math.h>
+#include <string.h>
+unsigned tm=0; int mv[50],level=1; float temp=25;
+unsigned millis(){return tm;} unsigned micros(){return tm*1000;}
+void delay(int){} void analogReadResolution(int){} void analogSetAttenuation(int){}
+enum {ADC_11db,INPUT_PULLUP,INPUT_PULLDOWN,HIGH=1,LOW=0,DEVICE_DISCONNECTED_C=-127};
+void pinMode(int,int){} int digitalRead(int){return level;}
+int analogReadMilliVolts(int p){return mv[p];}
+struct OneWire{OneWire(int){}};
+struct DallasTemperature{DallasTemperature(OneWire*){} void begin(){} void setResolution(int){} void setWaitForConversion(bool){} void requestTemperatures(){} float getTempCByIndex(int){return temp;}};
+struct Log{void printf(const char*,...){} void println(const char*){}}Serial;
+#define HOST_TEST
+#include "sensors.h"
+static unsigned seed, checks=0,fail=0;
+unsigned rnd(){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;}
+#define CHECK(x) do{++checks;if(!(x)){if(fail<10)printf("failed case %d line %d: %s\n",id,__LINE__,#x);return false;}}while(0)
+SensorReadings good(){
+ SensorReadings s{};s.tempKnown=s.tempValid=s.currentValid=s.voltageValid=s.mq2Ready=s.oilValid=true;
+ s.tempC=20+rnd()%18;s.voltageV=3+(rnd()%400)*.01f;s.currentA=(rnd()%90)*.001f;s.oilPct=70+rnd()%31;return s;
+}
+void missing(SensorReadings& s,int k){
+ switch(k){case 0:s.tempValid=false;break;case 1:s.currentValid=false;break;case 2:s.voltageValid=false;break;
+ case 3:s.mq2Ready=false;break;case 4:s.flameState=SS_INVALID_READING;break;case 5:s.oilValid=false;break;}
+}
+bool run(int id){
+ seed=0x9e3779b9u*(id+1);int group=id%10;
+ uint32_t t=(id%3==0?0xffffe000u:10000u)+rnd()%2000;
+ Supervisor p;auto s=good();Decision d{};
+ auto tick=[&](bool reset=false,bool hold=false){
+  s.sampledAt=s.tempAt=t;d=p.step(s,t,hold,reset);t+=250;
+ };
+ int k=rnd()%6;
+ if(group==0){
+  missing(s,k);for(int i=0;i<80;i++){tick();CHECK(!d.allow&&d.risk.sensorFault&&d.risk.status!=Status::SAFE&&(d.missing&(1u<<k)));}
+  s=good();for(int i=0;i<12;i++)tick();CHECK(d.allow);return true;
+ }
+ if(group==1){
+  s.smokeState=SS_WARMING_UP;s.mq2Ready=false;
+  for(int i=0;i<240;i++){tick();CHECK(!d.allow&&!d.risk.latched);}
+  s=good();for(int i=0;i<8;i++){tick();CHECK(!d.allow);}tick();CHECK(d.allow);return true;
+ }
+ if(group==2){
+  Outbox o;uint32_t tok,old;Incident x{},y{rnd(),t,90,true,s.tempC,"Smoke"};
+  CHECK(o.push(y)&&o.take(t,x,old));o.finish(old,false,t);
+  CHECK(!o.take(t+SMS_RETRY_BASE_MS-1,x,tok));CHECK(o.take(t+SMS_RETRY_BASE_MS,x,tok));
+  CHECK(tok!=old&&x.id==y.id&&x.risk==90&&x.at==t&&x.tempC==y.tempC);
+  o.finish(old,true,t);CHECK(!strcmp(o.state(),"IN_FLIGHT"));o.finish(tok,true,t+SMS_RETRY_BASE_MS);CHECK(!strcmp(o.state(),"IDLE"));
+  for(int j=0;j<8;j++){y.id++;CHECK(o.push(y));}CHECK(!o.push(y)&&o.lost==1);return true;
+ }
+ if(group==3){
+  tm=0;level=1;temp=20+rnd()%10;mv[34]=1600+rnd()%100;mv[35]=900+rnd()%230;mv[32]=500;mv[36]=1800;mv[33]=1200;
+  SensorHub h;h.begin();int initial=h.acsZeroMv();mv[34]+=15;
+  for(tm=0;tm<=70000;tm+=250){h.pollTemperature(tm);for(int j=0;j<24;j++)h.fastFlameSample();s=h.sample(tm);}
+  CHECK(faults(s,tm)==0&&s.currentA>.115f&&s.currentA<.13f&&initial==h.acsZeroMv());
+  temp=-127;mv[34]=0;mv[35]=0;mv[32]=0;mv[33]=0;
+  for(int j=0;j<8;j++){tm+=250;h.pollTemperature(tm);s=h.sample(tm);CHECK(!s.currentValid&&!s.voltageValid&&!s.mq2Ready&&!s.oilValid);}
+  CHECK(!s.tempValid);return true;
+ }
+ for(int i=0;i<12;i++)tick();CHECK(d.allow&&d.risk.status==Status::SAFE);
+ if(group==4){missing(s,k);tick();CHECK(!d.allow&&d.risk.latched&&d.risk.sensorFault);}
+ if(group==5){
+  s.currentA=.10f;tick();CHECK(d.risk.status==Status::WARNING);
+  s.currentA=.15f+(rnd()%500)*.001f;
+  for(int i=0;i<6;i++){tick();CHECK(!d.risk.latched);}tick();CHECK(d.risk.latched&&!d.allow);
+ }
+ if(group==6){
+  s.tempC=40;tick();CHECK(d.risk.status==Status::WARNING);
+  s.tempC=70+rnd()%40;for(int i=0;i<12;i++){tick();CHECK(!d.risk.latched);}tick();CHECK(d.risk.latched&&!d.allow);
+ }
+ if(group==7){s.flame=true;missing(s,k);tick();CHECK(d.risk.latched&&!d.allow&&!strcmp(d.risk.reason,"Flame"));}
+ if(group==8){
+  s.sampledAt=t-751;s.tempAt=t;d=p.step(s,t);CHECK(!d.allow&&d.risk.latched&&d.missing==63);
+ }
+ if(group==9){
+  s.oilPct=rnd()%30;for(int i=0;i<41;i++)tick();CHECK(d.risk.status==Status::WARNING&&p.oilLow);
+  s.smoke=true;for(int i=0;i<13;i++)tick();CHECK(d.risk.latched&&!d.allow);
+ }
+ s=good();for(int i=0;i<40;i++){tick(true);CHECK(!d.allow&&d.risk.latched&&!d.resetReady);}
+ tick();CHECK(d.resetReady&&!d.allow);tick(true);CHECK(d.resetAccepted&&!d.allow);
+ for(int i=0;i<11;i++){tick();CHECK(!d.allow);}tick();CHECK(d.allow);return true;
+}
+static uint64_t uptimeMs(){return tm;}
+#include "telemetry.h"
+bool boundaries(int id){
+  seed=123;auto s=good();uint32_t t=10000;
+  Supervisor p;Decision d;
+  for(int j=0;j<15;j++){s.sampledAt=s.tempAt=t;s.oilPct=10;d=p.step(s,t);CHECK(!d.allow);t+=250;}
+  s=good();s.voltageV=8.01f;s.sampledAt=s.tempAt=t;d=p.step(s,t);CHECK(!d.allow&&d.risk.status==Status::WARNING);
+  s=good();s.sampledAt=t;s.tempAt=t-2001;CHECK(faults(s,t)==1);
+  p.restore(t);s.tempAt=t;d=p.step(s,t,false,true);CHECK(d.risk.latched&&!d.allow);
+  Outbox box;Incident msg{1,1000,90,true,46,"Smoke"},out;uint32_t token;
+  for(int i=0;i<SMS_MAX_PER_HOUR;i++){CHECK(box.push(msg)&&box.take(t,out,token));box.finish(token,true,t);}
+  CHECK(box.push(msg)&&!box.take(t+3599999,out,token)&&box.take(t+3600000,out,token));
+  SensorHub hub;tm=0;temp=25;level=0;mv[34]=0;mv[35]=1100;mv[32]=500;mv[36]=1800;mv[33]=1300;
+  hub.begin();CHECK(!hub.acsZeroOk());mv[34]=1667;hub.retryZero();
+  for(int j=0;j<200;j++)hub.advanceZero();
+  CHECK(hub.acsZeroOk());mv[34]=1700;hub.retryZero();for(int j=0;j<200;j++)hub.advanceZero();CHECK(hub.acsZeroMv()==1667);
+  for(tm=0;tm<=15000;tm+=10){hub.fastFlameSample();hub.pollTemperature(tm);if(tm%250==0)s=hub.sample(tm);}
+  CHECK(s.flame);
+ // Single unavailable input, then independent changes on the other five.
+ for(int missing=0;missing<6;missing++){
+  tm=0;temp=missing==0?-127:25;mv[34]=missing==1?0:1667;mv[35]=missing==2?0:1000;
+  mv[32]=missing==3?0:500;mv[36]=missing==4?0:1800;level=1;mv[33]=missing==5?0:1000;
+  SensorHub hub;hub.begin();SensorReadings old{};float ao=0;
+  for(tm=0;tm<=75000;tm+=10){
+   if(tm==65010){if(missing!=0)temp=30;if(missing!=1)mv[34]=1680;if(missing!=2)mv[35]=1100;if(missing!=3)mv[32]=800;if(missing!=4)mv[36]=1600;if(missing!=5)mv[33]=1200;}
+   hub.pollTemperature(tm);hub.fastFlameSample();if(tm%250)continue;s=hub.sample(tm);
+   if(tm==65000){old=s;ao=hub.flameDiag().mean;}
+  }
+  bool change[]={s.tempC!=old.tempC,s.currentA!=old.currentA,s.voltageV!=old.voltageV,s.mq2Mv!=old.mq2Mv,hub.flameDiag().mean!=ao,s.oilPct!=old.oilPct};
+  for(int k=0;k<6;k++)if(k!=missing){CHECK(change[k]);}
+ }
+
+  for(int m=0;m<64;m++){
+    s=good();s.sampledAt=s.tempAt=t;
+    for(int i=0;i<6;i++)if(m&(1<<i))missing(s,i);
+    if(m&1)s.tempState=SS_NOT_CONNECTED;
+    if(m&2)s.currentState=SS_NOT_CONNECTED;
+    if(m&4)s.voltageState=SS_NOT_CONNECTED;
+    if(m&8)s.smokeState=SS_NOT_CONNECTED;
+    if(m&32)s.oilState=SS_NOT_CONNECTED;
+    Supervisor test;d=test.step(s,t);CHECK(d.missing==(unsigned)m);
+    char buf[1536];buildStatusJson(buf,sizeof buf,s,d.risk,scorePercent(inputs(s,false)),d.allow,d.risk.latched,m+1,false,d);
+    puts(buf);
+  }
+  return true;
+}
+
+int main(){if(!boundaries(-1))return 2;
+ const char* names[]={"boot missing","warmup","SMS retry/queue","sensor pipeline","runtime failure","current","temperature","flame with fault","stale frame","oil and smoke"};
+ int passed[10]={};
+ for(int i=0;i<10000;i++){if(run(i))++passed[i%10];else ++fail;}
+ for(int i=0;i<10;i++)printf("%-22s %d/1000\n",names[i],passed[i]);
+ printf("Scenarios %u/10000 passed, failed %u, assertions %u\n",10000-fail,fail,checks);return fail!=0;
+}

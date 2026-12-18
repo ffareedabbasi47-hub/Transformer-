@@ -203,7 +203,7 @@ fun TechRow(label: String, value: String) {
 
 fun fmtTemp(v: Double?) = v?.let { String.format(Locale.US, "%.1f °C", it) } ?: "N/A"
 fun fmtVolt(v: Double?) = v?.let { String.format(Locale.US, "%.2f V", it) } ?: "N/A"
-fun fmtAmp(v: Double?) = v?.let { String.format(Locale.US, "%.2f A", it) } ?: "N/A"
+fun fmtAmp(v: Double?) = v?.let { String.format(Locale.US, "%.3f A", it) } ?: "N/A"
 fun fmtOil(v: Int?) = v?.let { "$it %" } ?: "N/A"
 
 fun fmtAge(ageMs: Long?): String = when {

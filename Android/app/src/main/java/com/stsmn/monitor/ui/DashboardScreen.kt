@@ -70,16 +70,23 @@ fun DashboardScreen(
 
         HeroCard(live, onConnect)
 
-        if (live.isLive && s != null && !s.relay) BigBanner("SUPPLY CUT OFF", StsmnColors.Emergency)
+        if (s != null && s.phase.isNotEmpty()) {
+            AppCard {
+                Text(if (live.isLive) s.phaseLabel else "Last known · ${s.phaseLabel}", fontWeight = FontWeight.Bold)
+                Text("${s.reason} · Relay command ${if (s.relay) "ON" else "OFF"}", fontSize = 13.sp)
+                Text("Contact position unverified · ${s.trips} trips", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.uncalibrated) Text("Calibration unverified", color = StsmnColors.Warning, fontSize = 12.sp)
+            }
+        } else if (live.isLive && s != null && !s.relay) BigBanner("RELAY COMMAND OFF", StsmnColors.Warning)
 
         if (s != null && s.latched) {
             AppCard(container = StsmnColors.Emergency.copy(alpha = 0.14f)) {
-                Text("OVER-CURRENT LOCK", fontWeight = FontWeight.Bold, color = StsmnColors.Emergency)
+                Text("PROTECTION LOCK", fontWeight = FontWeight.Bold, color = StsmnColors.Emergency)
                 Text(
-                    "Supply stays cut until you reset it." + if (s.resetWaitS > 0) " Reset possible in ${s.resetWaitS} s." else " Fix the cause first.",
+                    if (s.canReset && live.isLive) "Readings stable. Manual reset available." else "Waiting for healthy readings and reset permission.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
                 )
-                Button(onClick = onReset, enabled = live.isLive && s.resetWaitS == 0, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Reset lock") }
+                Button(onClick = onReset, enabled = live.isLive && s.canReset, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Reset lock") }
                 resetStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
@@ -152,9 +159,9 @@ private fun HeroCard(live: LiveSnapshot, onConnect: () -> Unit) {
     }
     val description = when {
         isLive -> when (s!!.status) {
-            SystemStatus.SAFE -> "All readings are normal."
-            SystemStatus.WARNING -> "Abnormal condition – inspection advised." + reasonSuffix(s.reason)
-            SystemStatus.EMERGENCY -> "Critical fault – supply cut off by ESP32." + reasonSuffix(s.reason)
+            SystemStatus.SAFE -> "No active alarm."
+            SystemStatus.WARNING -> "Check device status." + reasonSuffix(s.reason)
+            SystemStatus.EMERGENCY -> "Protection trip." + reasonSuffix(s.reason)
         }
         s != null -> "Last known: ${s.status.name} · risk ${s.risk} (not live)"
         else -> "Waiting for a valid packet from the transformer node."
@@ -183,7 +190,7 @@ private fun HeroCard(live: LiveSnapshot, onConnect: () -> Unit) {
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.6.sp,
                     )
                     Text(
-                        (if (s != null && (isLive || live.status != null)) "${s.risk}" else "--") + " / 100",
+                        (if (s != null) "${s.risk}" else "--") + " / 100",
                         style = AurelionType.number, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = onCard,
                     )
                 }
@@ -211,13 +218,13 @@ private fun SensorGrid(s: StsmnStatus?, dimmed: Boolean) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("〰️", "Current", if (s != null) fmtAmp(s.current) else na, ok, dimmed, Modifier.weight(1f))
             MetricTile(
-                "💨", "Smoke", if (s == null) na else if (s.smoke) "Detected" else "Normal",
+                "💨", "Smoke", if (s?.smoke == null) "N/A" else if (s.smoke == true) "Detected" else "Normal",
                 if (s?.smoke == true) StsmnColors.Emergency else ok, dimmed, Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(
-                "🔥", "Flame", if (s == null) na else if (s.flame) "Detected" else "None",
+                "🔥", "Flame", if (s?.flame == null) "N/A" else if (s.flame == true) "Detected" else "None",
                 if (s?.flame == true) StsmnColors.Emergency else ok, dimmed, Modifier.weight(1f),
             )
             MetricTile(

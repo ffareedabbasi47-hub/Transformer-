@@ -19,8 +19,8 @@ object SmsAlert {
         s.temperature?.let { if ((s.tempPct ?: 0) >= limit) add("Temperature " + f1(it) + "C") }
         s.current?.let { if ((s.currentPct ?: 0) >= limit) add("Current " + f2(abs(it)) + "A") }
         s.voltage?.let { if ((s.voltagePct ?: 0) >= limit) add("Voltage " + f1(it) + "V") }
-        if (s.smoke || (s.smokePct ?: 0) >= limit) add("Gas/Smoke")
-        if (s.flame || (s.flamePct ?: 0) >= limit) add("Flame")
+        if (s.smoke == true || (s.smokePct ?: 0) >= limit) add("Gas/Smoke")
+        if (s.flame == true || (s.flamePct ?: 0) >= limit) add("Flame")
         val oil = s.oilLevel
         if (s.oilLow || (oil != null && oil < AppConfig.OIL_LOW_PERCENT)) add(if (oil != null) "Oil Level $oil%" else "Oil Level")
     }
@@ -31,14 +31,14 @@ object SmsAlert {
         append(". Risk ").append(s.risk).append("/100.")
         val d = dangerSensors(s)
         append(" Danger: ").append(if (d.isEmpty()) "check app" else d.joinToString(", ")).append(".")
-        append(if (s.relay) " Supply ON." else " Supply cut off.")
+        append(if (s.relay) " Relay command ON." else " Relay command OFF.")
     }
 
     fun basicMessage(id: String, status: SystemStatus, risk: Int?, supplyCut: Boolean?): String = buildString {
         append("STSMN ALERT ").append(shortId(id)).append(": ")
         append(if (status == SystemStatus.EMERGENCY) "EMERGENCY" else "HIGH RISK")
         append(". Risk ").append(risk ?: "?").append("/100.")
-        if (supplyCut == true) append(" Supply cut off.")
+        if (supplyCut == true) append(" Relay command OFF.")
     }
 
     private fun f1(v: Double) = String.format(Locale.US, "%.1f", v)

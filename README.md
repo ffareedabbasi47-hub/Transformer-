@@ -3,50 +3,26 @@
 ESP32 (protection controller) → local Wi-Fi → Android app (dashboard).
 **LOW-VOLTAGE DEMO ONLY – never connect to 230 V mains or a real transformer.**
 
-```
-STSMN/
-├── Android/            Kotlin + Jetpack Compose app (tabs: Home, Fleet, Map, History, Settings; Sensor Data, Diagnostics, Profile inside)
-├── server/             Node realtime server: many transformers, live status + location (docs/REALTIME.md)
-├── ESP32/stsmn_firmware/   Arduino sketch (config.h = pins + thresholds, risk_engine.h = score)
-├── docs/               DECISIONS.md (assumptions + PDF notes), MAP_SETUP.md (Live Map)
-├── tests/              risk_engine_test.cpp (PC), TEST_PLAN.md (exhibition checklist)
-└── .github/workflows/android.yml   builds the APK on GitHub
-```
+## V37.1 firmware and Android 1.3.0
 
-## 1. Build the APK on GitHub (phone-friendly)
-**Option A – normal:** create a GitHub repo and upload the whole `STSMN` folder contents (Android/, ESP32/, docs/, tests/, .github/).
-**Option B – only 2 files (easiest from a phone):**
-> ⚠ Before making `STSMN.zip`, **delete `ESP32/stsmn_firmware/secrets.h`** from the folder. It is git-ignored for normal uploads, but a zip carries it into the repo.
-1. Create a new repo. Upload `STSMN.zip` to the repo root (Add file → Upload files).
-2. Add file → Create new file → name it `.github/workflows/android.yml` and paste the workflow file contents.
-3. Open the **Actions** tab → "Build STSMN APK" → wait ~5–8 min → open the run → **Artifacts → STSMN-debug-apk** → download, extract, install the APK.
-(Android asks to allow "install unknown apps" for your browser/file manager.)
+- [V37 Arduino sketch (.ino)](ESP32/STSMN_V37_1/STSMN_V37_1.ino) · [Complete sketch folder and setup](ESP32/STSMN_V37_1/) · [Download firmware ZIP](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN_V37_1.zip)
+- [Download signed release APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN-1.3.0.apk) · [Android source](Android/) · [Validation](docs/STSMN_V37_VALIDATION.md)
 
-Optional signed release APK: add repo secrets `STSMN_KEYSTORE_BASE64`, `STSMN_KEYSTORE_PASSWORD`, `STSMN_KEY_ALIAS`, `STSMN_KEY_PASSWORD`. Never commit a keystore.
+The .ino is the entry point. Keep the accompanying headers in the same folder. The other ESP32 sketch directories are older versions. Use the V37.1 directory for this app. The relay is on GPIO21, unchanged from V36.
 
-## 2. Flash the ESP32
-Arduino IDE → install board "esp32" and libraries **OneWire** + **DallasTemperature** → open `ESP32/stsmn_firmware/stsmn_firmware.ino` → board "ESP32 Dev Module" → upload. Serial Monitor at 115200 shows every score with its per-sensor points.
-Before flashing, make sure `ESP32/stsmn_firmware/secrets.h` exists (copy `secrets.h.example` if not) and set your own Wi-Fi password there. It is git-ignored and never pushed.
-Wi-Fi name: `STSMN-TR001`, address `192.168.4.1` (fixed in firmware via `softAPConfig`).
+### 1. Android
+Install the release APK on Android 7 or later. A previous debug build may have a different signing certificate. Back up settings and history before replacing any installation. Keep the signing key for future updates. The repository contains no signing key.
 
-## 3. Wiring notes (verify on your modules!)
-| Part | ESP32 pin | Important |
-|---|---|---|
-| DS18B20 | GPIO4 | 4.7 kΩ pull-up to 3.3 V |
-| ACS712 5A OUT | GPIO34 | **10k/20k divider** (sensor outputs up to 5 V); sensor VCC = 5 V |
-| Voltage module S | GPIO35 | Module ÷5. Keep demo input ≤ 15 V (3.7 V battery is fine) |
-| MQ-2 AO | GPIO32 | **10k/20k divider**; warm-up 60 s |
-| Water level | GPIO33 | 3.3 V, **water only** |
-| Flame DO | GPIO25 | |
-| Relay IN | GPIO26 | Load via **COM + NO** so power loss = cutoff. Check `RELAY_ACTIVE_LOW` |
-| LEDs G/Y/R | 18 / 19 / 23 | 220 Ω each |
-| Buzzer | GPIO27 | Active buzzer assumed |
-Power the ESP32 from USB / power bank. At boot the relay stays OFF while the ACS712 zero offset is calibrated – keep the load disconnected at that moment.
+To build from source, use JDK 17, Gradle 8.10.2 and Android SDK 35. From Android run `gradle testDebugUnitTest assembleDebug`. Release builds use the signing environment variables in app/build.gradle.kts.
 
-## 4. Connect the phone
-Join the `STSMN-TR001` Wi-Fi. If Android asks "keep connection? (no internet)", choose **Yes/Keep**. The app binds to that Wi-Fi network even when mobile data is on.
+### 2. ESP32
+Extract the firmware ZIP. Inside STSMN_V37_1, run `python configure.py` once or follow the manual steps in the [firmware guide](ESP32/STSMN_V37_1/README.md). Keep private.h local. Open STSMN_V37_1.ino with the ESP32 Dev Module profile or run `pio run` in that folder. Use only an isolated low-voltage DC demo. No real transformer or mains connection.
 
-Not verified on real hardware yet – follow `tests/TEST_PLAN.md` and calibrate thresholds in `config.h` before the exhibition.
+### 3. Pair and verify
+Join STSMN-TR001 using WIFI_AP_PASSWORD from private.h and keep the connection without internet. In the app choose Wi-Fi and 192.168.4.1. Save STSMN_API_TOKEN separately in Settings for device changes. Read individual channels in Sensor Data. Unavailable readings remain unknown. Check readiness and trip state on the dashboard. The relay display reports a command only. Physical contacts are unverified.
+
+### 4. GPIO reference
+See [settings.h](ESP32/STSMN_V37_1/settings.h) for the complete pin map. Sensor inputs use GPIO4 (temperature), 34 (current), 35 (voltage), 32 (smoke), 33 (demo liquid level), 25 and 36 (digital and analog flame). No wiring changes were made for this release.
 
 ## Realtime fleet (v1.2.0)
 See `docs/REALTIME.md`. Many transformers, each with its own ID/token, live on one map, emergency notifications.

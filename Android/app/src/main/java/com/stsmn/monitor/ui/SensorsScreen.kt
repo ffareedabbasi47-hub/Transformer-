@@ -12,6 +12,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,7 +36,10 @@ private data class SensorRow(
 )
 
 @Composable
-fun SensorsScreen(live: LiveSnapshot) {
+fun SensorsScreen(live: LiveSnapshot, inspect: suspend (String) -> String) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val result = androidx.compose.runtime.remember(live.host, live.isLive) { androidx.compose.runtime.mutableStateOf("") }
+    val busy = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val s = live.status
     val dimmed = !live.isLive
     val rows: List<SensorRow> = if (s == null) emptyList() else listOf(
@@ -45,11 +49,11 @@ fun SensorsScreen(live: LiveSnapshot) {
             s.voltage?.let { rangeFraction(it, AppConfig.VOLTAGE_MIN_V, AppConfig.VOLTAGE_MAX_V) }, "0 – 25 V", StsmnColors.Info, live.recent.map { it.voltage }),
         SensorRow("Current (ACS712 5A)", fmtAmp(s.current), s.current != null,
             s.current?.let { rangeFraction(Math.abs(it), 0.0, AppConfig.CURRENT_MAX_A) }, "0 – 5 A", StsmnColors.Info, live.recent.map { it.current }),
-        SensorRow("Smoke / gas (MQ-2)", signalText(s.smokePct, s.smoke, "DETECTED", "Normal"), true, s.smokePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
-            if (s.smoke || (s.smokePct ?: 0) >= 15) StsmnColors.Warning else StsmnColors.Safe,
+        SensorRow("Smoke / gas (MQ-2)", signalText(s.smokePct, s.smoke, "DETECTED", "Normal"), s.smoke != null, s.smokePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
+            if (s.smoke == true || (s.smokePct ?: 0) >= 15) StsmnColors.Warning else StsmnColors.Safe,
             pctTrend(live.recent) { it.smokePct }, percentChart = true),
-        SensorRow("Flame sensor", signalText(s.flamePct, s.flame, "DETECTED", "None"), true, s.flamePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
-            if (s.flame || (s.flamePct ?: 0) >= 15) StsmnColors.Emergency else StsmnColors.Safe,
+        SensorRow("Flame sensor", signalText(s.flamePct, s.flame, "DETECTED", "None"), s.flame != null, s.flamePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
+            if (s.flame == true || (s.flamePct ?: 0) >= 15) StsmnColors.Emergency else StsmnColors.Safe,
             pctTrend(live.recent) { it.flamePct }, percentChart = true),
         SensorRow("Oil level (water demo)", fmtOil(s.oilLevel), s.oilLevel != null,
             s.oilLevel?.let { it / 100f },
@@ -70,6 +74,28 @@ fun SensorsScreen(live: LiveSnapshot) {
                 AppCard(container = StsmnColors.Warning.copy(alpha = 0.14f)) {
                     Text("Last known values (${fmtAge(live.packetAgeMs)}) – not live.", color = StsmnColors.Warning, fontWeight = FontWeight.Bold)
                 }
+            }
+            if (s.sensorStates.isNotEmpty()) AppCard {
+                Text("Channel health", fontWeight = FontWeight.Bold)
+                s.sensorStates.forEach { (name, state) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(name.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold)
+                            Text(state.replace('_', ' '), fontSize = 12.sp)
+                        }
+                        androidx.compose.material3.TextButton(enabled = live.isLive && !live.viaBluetooth && !busy.value, onClick = {
+                            busy.value = true
+                            scope.launch {
+                                try { result.value = inspect(name) }
+                                finally { busy.value = false }
+                            }
+                        }) { Text("Read") }
+                    }
+                }
+            }
+            if (result.value.isNotBlank() && live.isLive) AppCard {
+                Text("Last requested snapshot", fontWeight = FontWeight.Bold)
+                Text(result.value)
             }
             rows.forEach { SensorCard(it, dimmed) }
             SignalCard(s, dimmed)
@@ -93,8 +119,10 @@ private fun strengthWord(pct: Int): String = when {
     else -> "strong"
 }
 
-private fun signalText(pct: Int?, on: Boolean, onText: String, offText: String): String = when {
-    pct == null -> if (on) onText else offText
+private fun signalText(pct: Int?, on: Boolean?, onText: String, offText: String): String = when {
+    on == null -> "Unavailable"
+    on -> onText
+    pct == null -> offText
     pct <= 0 && !on -> offText
     else -> "$pct %  ${strengthWord(pct)}"
 }

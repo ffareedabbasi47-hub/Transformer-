@@ -1,0 +1,5 @@
+#pragma once
+#define WIFI_AP_SSID "STSMN-TR001"
+#define WIFI_AP_PASSWORD ""
+#define STSMN_API_TOKEN ""
+#define ALERT_PHONE_NUMBER ""

@@ -1,6 +1,6 @@
-# STSMN V37 | ESP32 engineering prototype
+# STSMN V37.1 | ESP32 engineering prototype
 
-V37 is a separate low-voltage DC demo build derived from the V36 sketch. This is a validation record for the local prototype. The public repository's existing firmware, wiring and Android app are unchanged. The V37 source, binary, contact information and access credentials are excluded from this public update.
+V37.1 is the Wi-Fi demo firmware paired with Android 1.3.0. [Source and setup](../ESP32/STSMN_V37_1/). The 103 Android JVM tests include 64 firmware-generated status frames covering all sensor availability combinations. They do not exercise a physical phone.
 
 ## Behavior
 
@@ -14,7 +14,7 @@ The status response keeps SAFE, WARNING and EMERGENCY and adds a phase, fault ma
 
 ## Validation
 
-The ESP32 Dev Module build succeeded with PlatformIO Espressif32 6.10.0, Arduino ESP32 2.0.17, OneWire 2.3.8 and DallasTemperature 3.11.0. Final linker estimates were 49,724 bytes of static RAM (15.2%) and 822,541 bytes of flash (62.8%). Static allocation excludes runtime peaks.
+The ESP32 Dev Module build succeeded with PlatformIO Espressif32 6.10.0, Arduino ESP32 2.0.17, OneWire 2.3.8 and DallasTemperature 3.11.0. Final linker estimates were 49,724 bytes of static RAM (15.2%) and 822,617 bytes of flash (62.8%). Static allocation excludes runtime peaks.
 
 | Host scenario family | Passed |
 |---|---:|
@@ -33,7 +33,6 @@ The suite ran 10,000 deterministic seeded variations across ten families. C++ re
 
 ## Remaining bench work
 
-No board was flashed or electrically tested. Verify sensor calibration, no-load offset, relay polarity and actual contact behavior, disconnects, noise, timing under load, brownouts, storage failures, network clients and SMS reception on an isolated low-voltage demonstration rig. The calibration flags remain unverified. A plausible floating voltage or stuck signal can resemble a real reading. If the voltage input only sees power after the relay closes, this version intentionally stays inhibited at startup. Contact position cannot be inferred from GPIO alone. Modem acceptance does not establish handset delivery. In-memory alerts do not survive power loss. The app needs a separate compatibility check for null fields and authentication changes.
+No board was flashed or electrically tested. Verify sensor calibration, no-load offset, relay polarity and actual contact behavior, disconnects, noise, timing under load, brownouts, storage failures, network clients and SMS reception on an isolated low-voltage demonstration rig. The calibration flags remain unverified. A plausible floating voltage or stuck signal can resemble a real reading. If the voltage input only sees power after the relay closes, this version intentionally stays inhibited at startup. Contact position cannot be inferred from GPIO alone. Modem acceptance does not establish handset delivery. In-memory alerts do not survive power loss. Phone pairing and authenticated device changes still need a physical test.
 
 No mains or real transformer use. This prototype is not certified protection equipment.
-

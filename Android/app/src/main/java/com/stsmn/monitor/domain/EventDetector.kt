@@ -28,7 +28,7 @@ class EventDetector(private val invalidDebouncePackets: Int = AppConfig.SENSOR_I
         }
 
         val invalidNow = s.invalidSensors().toSet()
-        for (name in listOf("Temperature", "Voltage", "Current", "Oil level")) {
+        for (name in listOf("Temperature", "Voltage", "Current", "Oil level", "Smoke", "Flame")) {
             if (name in invalidNow) {
                 val streak = (invalidStreak[name] ?: 0) + 1
                 invalidStreak[name] = streak

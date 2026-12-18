@@ -19,6 +19,12 @@ class EspClient(private val binder: WifiNetworkBinder) {
 
     suspend fun fetchStatus(host: String): FetchResult = fetch(host, AppConfig.STATUS_PATH)
 
+    suspend fun sensor(host: String, name: String): FetchResult {
+        if (name !in listOf("temp","current","voltage","smoke","flame","oil"))
+            return FetchResult.Failure("Unknown sensor")
+        return fetch(host, "/api/sensor?name=$name")
+    }
+
     suspend fun fetchHealth(host: String): FetchResult = fetch(host, AppConfig.HEALTH_PATH)
 
     suspend fun fetchFlame(host: String): FetchResult = fetch(host, AppConfig.FLAME_PATH)
@@ -36,6 +42,7 @@ class EspClient(private val binder: WifiNetworkBinder) {
             conn.connectTimeout = AppConfig.CONNECT_TIMEOUT_MS
             conn.readTimeout = AppConfig.READ_TIMEOUT_MS
             conn.useCaches = false
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
@@ -44,9 +51,10 @@ class EspClient(private val binder: WifiNetworkBinder) {
             conn.setFixedLengthStreamingMode(body.size)
             conn.outputStream.use { it.write(body) }
             val code = conn.responseCode
-            if (code == 401) return@withContext FetchResult.Failure("ESP32 ka password galat hai (Settings > ESP32 password)")
+            if (code == 401) return@withContext FetchResult.Failure("Check Settings > ESP32 API token")
             if (code == 429) return@withContext FetchResult.Failure("Bahut baar galat password daala: 30 second ruko")
-            if (code == 409) return@withContext FetchResult.Failure("Abhi allowed nahi hai (thoda ruko / ye sirf SAFE me hota hai)")
+            if (code == 503) return@withContext FetchResult.Failure("Stale device data. Wait for a fresh frame.")
+            if (code == 409) return@withContext FetchResult.Failure("Device not ready. Refresh live status.")
             if (code != HttpURLConnection.HTTP_OK) return@withContext FetchResult.Failure("ESP32 ne HTTP $code diya (ESP32 ka sketch update karo)")
             val text = conn.inputStream.use { readLimited(it) } ?: return@withContext FetchResult.Failure("Jawab bahut bada hai")
             FetchResult.Body(text)
@@ -72,6 +80,7 @@ class EspClient(private val binder: WifiNetworkBinder) {
             conn.connectTimeout = AppConfig.CONNECT_TIMEOUT_MS
             conn.readTimeout = AppConfig.READ_TIMEOUT_MS
             conn.useCaches = false
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "GET"
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Connection", "close")
@@ -102,6 +111,7 @@ class EspClient(private val binder: WifiNetworkBinder) {
             conn.connectTimeout = AppConfig.CONNECT_TIMEOUT_MS
             conn.readTimeout = AppConfig.READ_TIMEOUT_MS
             conn.useCaches = false
+            conn.instanceFollowRedirects = false
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
@@ -110,6 +120,9 @@ class EspClient(private val binder: WifiNetworkBinder) {
             conn.setFixedLengthStreamingMode(body.size)
             conn.outputStream.use { it.write(body) }
             val code = conn.responseCode
+            if (code == 401) return@withContext FetchResult.Failure("Check Settings > ESP32 API token")
+            if (code == 429) return@withContext FetchResult.Failure("Retry after 30 seconds")
+            if (code == 503) return@withContext FetchResult.Failure("Device storage unavailable")
             if (code != HttpURLConnection.HTTP_OK) return@withContext FetchResult.Failure("ESP32 ne HTTP $code diya")
             val text = conn.inputStream.use { readLimited(it) } ?: return@withContext FetchResult.Failure("Jawab bahut bada hai")
             FetchResult.Body(text)

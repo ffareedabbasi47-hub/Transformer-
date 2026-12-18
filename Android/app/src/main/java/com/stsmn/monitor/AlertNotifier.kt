@@ -43,7 +43,7 @@ class AlertNotifier(context: Context) {
         )
         val text = buildString {
             append("Risk score ").append(risk ?: "?").append("/100.")
-            if (supplyCut == true) append(" Supply cut off automatically.")
+            if (supplyCut == true) append(" Relay command OFF.")
         }
         val n = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)

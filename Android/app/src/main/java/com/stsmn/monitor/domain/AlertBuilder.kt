@@ -24,13 +24,13 @@ object AlertBuilder {
         if (live.isLive && s != null) {
             when (s.status) {
                 SystemStatus.EMERGENCY -> alerts += ActiveAlert(
-                    AlertLevel.CRITICAL, "EMERGENCY", "Risk ${s.risk}/100. Supply is cut off by the ESP32.")
+                    AlertLevel.CRITICAL, "EMERGENCY", "Risk ${s.risk}/100. Relay command ${if (s.relay) "ON" else "OFF"}. ${s.reason}")
                 SystemStatus.WARNING -> alerts += ActiveAlert(
-                    AlertLevel.WARNING, "Warning – inspection advised", "Risk ${s.risk}/100.")
+                    AlertLevel.WARNING, s.phaseLabel.ifBlank { "Warning" }, "${s.reason} · Risk ${s.risk}/100.")
                 SystemStatus.SAFE -> Unit
             }
-            if (s.flame) alerts += ActiveAlert(AlertLevel.CRITICAL, "Flame detected", "Flame sensor is active.")
-            if (s.smoke) alerts += ActiveAlert(AlertLevel.WARNING, "Smoke / gas detected", "MQ-2 indicator is active (demo sensor).")
+            if (s.flame == true) alerts += ActiveAlert(AlertLevel.CRITICAL, "Flame detected", "Flame sensor is active.")
+            if (s.smoke == true) alerts += ActiveAlert(AlertLevel.WARNING, "Smoke / gas detected", "MQ-2 indicator is active (demo sensor).")
             val oil = s.oilLevel
             if (oil != null && oil < AppConfig.OIL_LOW_PERCENT) {
                 alerts += ActiveAlert(AlertLevel.WARNING, "Oil level low", "Demo level sensor reads $oil%.")

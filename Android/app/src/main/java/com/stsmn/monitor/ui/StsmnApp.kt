@@ -164,7 +164,7 @@ fun StsmnApp(vm: MainViewModel) {
                         fullscreen = fullNow, onFullscreen = { fullscreen = it },
                     )
                     Tab.HISTORY -> HistoryScreen(live, events, onClear = vm::clearHistory)
-                    Tab.SENSORS -> SensorsScreen(live)
+                    Tab.SENSORS -> SensorsScreen(live, vm::inspectChannel)
                     Tab.DIAGNOSTICS -> DiagnosticsScreen(live, fleet, settings.cloudEnabled)
                     Tab.USER -> UserScreen(settings) { name, role, school ->
                         vm.updateSettings { it.copy(profileName = name, profileRole = role, profileSchool = school) }
@@ -184,6 +184,7 @@ fun StsmnApp(vm: MainViewModel) {
                         smsStatus = smsStatus,
                         onTestSms = vm::sendTestSms,
                         onSaveContact = vm::saveAlertContact,
+                        onSaveDeviceContact = vm::saveDeviceContact,
                         flameTuning = vm.flameTuning.collectAsStateWithLifecycle().value,
                         flameLive = vm.flameLive.collectAsStateWithLifecycle().value,
                         flameStatus = vm.flameStatus.collectAsStateWithLifecycle().value,

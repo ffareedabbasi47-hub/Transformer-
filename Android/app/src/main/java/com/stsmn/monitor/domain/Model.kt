@@ -17,8 +17,8 @@ data class StsmnStatus(
     val temperature: Double?,
     val voltage: Double?,
     val current: Double?,
-    val smoke: Boolean,
-    val flame: Boolean,
+    val smoke: Boolean?,
+    val flame: Boolean?,
     val oilLevel: Int?,
     val risk: Int,
     val status: SystemStatus,
@@ -36,11 +36,33 @@ data class StsmnStatus(
     val oilLow: Boolean = false,
     val uncalibrated: Boolean = false,
     val reason: String = "",
+    val phase: String = "",
+    val faultMask: Int = 0,
+    val sensorStates: Map<String, String> = emptyMap(),
+    val resetReady: Boolean = false,
+    val flameWritable: Boolean = false,
+    val protocol: Int = 0,
+    val trips: Int = 0,
 ) {
+    val canReset: Boolean get() = latched && faultMask == 0 && resetWaitS == 0 &&
+        (if (phase.isEmpty() && protocol == 0) true else resetReady && phase == "RESET_READY")
+    val phaseLabel: String get() = when (phase) {
+        "CALIBRATING" -> "Calibrating sensors"
+        "SELF_TEST" -> "Checking sensor stability"
+        "SENSOR_FAULT" -> "Sensor unavailable"
+        "TRIP_LOCK" -> "Protection locked"
+        "RESET_READY" -> "Ready for manual reset"
+        "MONITORING" -> "Monitoring"
+        "HOLD" -> "Startup or interlock hold"
+        "OIL_CHECK" -> "Checking oil level"
+        else -> phase.replace('_', ' ')
+    }
     fun invalidSensors(): List<String> = buildList {
         if (temperature == null) add("Temperature")
         if (voltage == null) add("Voltage")
         if (current == null) add("Current")
+        if (smoke == null || faultMask and 8 != 0) add("Smoke")
+        if (flame == null || faultMask and 16 != 0) add("Flame")
         if (oilLevel == null) add("Oil level")
     }
 }

@@ -69,7 +69,7 @@ class FleetRepository {
 
     fun publish(st: StsmnStatus, lat: Double?, lng: Double?, demoLocation: Boolean) {
         val o = JSONObject().put("t", "telemetry").put("seq", st.seq).put("status", st.status.name).put("risk", st.risk)
-            .put("smoke", st.smoke).put("flame", st.flame).put("relay", st.relay).put("alarm", st.alarm)
+            .put("smoke", st.smoke ?: JSONObject.NULL).put("flame", st.flame ?: JSONObject.NULL).put("relay", st.relay).put("alarm", st.alarm)
             .put("temperature", st.temperature ?: JSONObject.NULL)
             .put("voltage", st.voltage ?: JSONObject.NULL)
             .put("current", st.current ?: JSONObject.NULL)

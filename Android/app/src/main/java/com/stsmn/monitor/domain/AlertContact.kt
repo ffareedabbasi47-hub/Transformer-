@@ -39,7 +39,7 @@ object AlertContact {
         s.smokePct?.let { if (it > 0) append(" Smoke ").append(it).append("%.") }
         s.flamePct?.let { if (it > 0) append(" Fire ").append(it).append("%.") }
         s.temperature?.let { append(" Temp ").append(String.format(java.util.Locale.US, "%.1f", it)).append("C.") }
-        append(if (s.relay) " Supply is ON." else " Supply cut off automatically.")
+        append(if (s.relay) " Relay command ON." else " Relay command OFF.")
     }
 
     private fun enc(t: String): String = URLEncoder.encode(t, "UTF-8").replace("+", "%20")

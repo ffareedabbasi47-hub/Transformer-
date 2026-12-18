@@ -634,7 +634,7 @@ fun DeviceCard(d: MapDevice, onClose: (() -> Unit)?, modifier: Modifier = Modifi
                 InfoRow("Smoke", d.smoke?.let { if (it) "DETECTED" else "Normal" } ?: na)
                 InfoRow("Flame", d.flame?.let { if (it) "DETECTED" else "None" } ?: na)
                 InfoRow("Oil level (demo)", if (d.status != null) fmtOil(d.oilLevel) else na)
-                InfoRow("Relay", d.relay?.let { if (it) "ON (supply allowed)" else "OFF (cutoff)" } ?: na)
+                InfoRow("Relay command", d.relay?.let { if (it) "ON" else "OFF" } ?: na)
                 InfoRow("Alarm", d.alarm?.let { if (it) "ON" else "OFF" } ?: na)
             }
         }

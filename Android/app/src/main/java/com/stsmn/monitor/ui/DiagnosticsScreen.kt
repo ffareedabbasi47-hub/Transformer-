@@ -33,7 +33,7 @@ fun DiagnosticsScreen(live: LiveSnapshot, fleet: FleetState, cloudEnabled: Boole
     val s = live.status
     val nowElapsed by rememberElapsedNow()
     val age = live.lastValidElapsedMs?.let { (nowElapsed - it).coerceAtLeast(0L) }
-    val have = s != null
+    val have = live.isLive && s != null
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = LocalBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -51,13 +51,13 @@ fun DiagnosticsScreen(live: LiveSnapshot, fleet: FleetState, cloudEnabled: Boole
             CheckRow("Temperature sensor", sensorState(s?.temperature != null, have))
             CheckRow("Current sensor", sensorState(s?.current != null, have))
             CheckRow("Voltage sensor", sensorState(s?.voltage != null, have))
-            CheckRow("Smoke sensor", if (have) "OK" to StsmnColors.Safe else "—" to StsmnColors.Stale)
-            CheckRow("Flame sensor", if (have) "OK" to StsmnColors.Safe else "—" to StsmnColors.Stale)
+            CheckRow("Smoke sensor", sensorState(s?.smoke != null && (s.faultMask and 8) == 0, have))
+            CheckRow("Flame sensor", sensorState(s?.flame != null && (s.faultMask and 16) == 0, have))
             CheckRow("Oil-level (demo)", sensorState(s?.oilLevel != null, have))
-            CheckRow("Relay", when {
+            CheckRow("Relay contacts", when {
                 !have -> "—" to StsmnColors.Stale
                 live.anomalies.isNotEmpty() -> "Fault" to StsmnColors.Emergency
-                else -> "OK" to StsmnColors.Safe
+                else -> "Unverified" to StsmnColors.Stale
             })
             CheckRow("JSON / API", when {
                 !have -> "—" to StsmnColors.Stale

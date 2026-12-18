@@ -7,3 +7,7 @@ local.properties
 .env.*
 server/data/
 server/node_modules/
+*.p12
+*.pfx
+**/private.h
+**/.pio/

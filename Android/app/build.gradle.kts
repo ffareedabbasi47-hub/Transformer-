@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.stsmn.monitor"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.stsmn.monitor"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     // Release signing is configured ONLY when the CI provides a keystore via

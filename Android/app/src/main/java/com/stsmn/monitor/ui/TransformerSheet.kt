@@ -85,7 +85,7 @@ fun TransformerSheet(d: MapDevice, expanded: Boolean, onToggle: () -> Unit, onCl
                 "Smoke" to (d.smoke?.let { if (it) "DETECTED" else "Normal" } ?: na),
                 "Flame" to (d.flame?.let { if (it) "DETECTED" else "None" } ?: na),
                 "Oil level (demo)" to (if (hasData) fmtOil(d.oilLevel) else na),
-                "Relay" to (d.relay?.let { if (it) "ON (supply)" else "OFF (cutoff)" } ?: na),
+                "Relay command" to (d.relay?.let { if (it) "ON" else "OFF" } ?: na),
                 "Alarm" to (d.alarm?.let { if (it) "ON" else "OFF" } ?: na),
             )
             Column(

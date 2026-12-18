@@ -68,6 +68,7 @@ fun SettingsScreen(
     smsStatus: String?,
     onTestSms: () -> Unit,
     onSaveContact: (String, String) -> String?,
+    onSaveDeviceContact: (String) -> String?,
     flameTuning: com.stsmn.monitor.domain.FlameTuning?,
     flameLive: com.stsmn.monitor.domain.FlameLive?,
     flameStatus: String?,
@@ -76,7 +77,7 @@ fun SettingsScreen(
     resetStatus: String?,
     onReset: () -> Unit,
 ) {
-    var espTok by rememberSaveable { mutableStateOf(settings.espToken) }
+    var espTok by androidx.compose.runtime.remember(settings.espToken) { mutableStateOf(settings.espToken) }
     var phoneText by rememberSaveable { mutableStateOf(settings.alertPhone) }
     var waKeyText by rememberSaveable { mutableStateOf(settings.whatsappKey) }
     val smsContext = androidx.compose.ui.platform.LocalContext.current
@@ -124,7 +125,7 @@ fun SettingsScreen(
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(
-                    "Bluetooth se phone ka normal internet chalta rehta hai, isliye app khula hone par WhatsApp apne aap bhej sakte hain.",
+                    "V37 requires Wi-Fi. Bluetooth is for older compatible builds only.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                 )
                 OutlinedButton(onClick = onRequestBlePermission, modifier = Modifier.padding(top = 6.dp)) { Text("Bluetooth ki permission do") }
@@ -134,7 +135,7 @@ fun SettingsScreen(
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
-                Button(onClick = { onUpdate { it.copy(blePassword = blePw) } }, modifier = Modifier.padding(top = 6.dp)) { Text("Password save karo") }
+                Button(onClick = { onUpdate { it.copy(blePassword = blePw) } }, modifier = Modifier.padding(top = 6.dp)) { Text("Save Bluetooth password") }
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (live.connection == ConnectionState.IDLE) {
@@ -146,7 +147,7 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = host, onValueChange = { host = it; hostError = false },
                 label = { Text("ESP32 ka address") }, singleLine = true, isError = hostError,
-                supportingText = { Text(if (hostError) "Private IP address daalo, jaise 192.168.4.1 (192.168.x.x, 10.x.x.x ya 172.16-31.x.x)" else "Firmware ka default (config.h me set hai): ${AppConfig.DEFAULT_DEVICE_HOST}") },
+                supportingText = { Text(if (hostError) "Private IP address daalo, jaise 192.168.4.1 (192.168.x.x, 10.x.x.x ya 172.16-31.x.x)" else "Firmware default: ${AppConfig.DEFAULT_DEVICE_HOST}") },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
             OutlinedTextField(
@@ -178,30 +179,30 @@ fun SettingsScreen(
             SwitchRow("App khulte hi apne aap connect karo", settings.autoConnect) { v -> onUpdate { it.copy(autoConnect = v) } }
         }
 
-        SectionLabel("ESP32 password aur over-current lock")
+        SectionLabel("Device API token and trip reset")
         AppCard {
             Text(
-                "Ye wahi hai jo ESP32 ka Wi-Fi password hai. Flame settings badalne, alert number save karne ya lock reset karne ke liye chahiye. Ye sirf simple password hai, encryption nahi.",
+                "V37 uses STSMN_API_TOKEN from private.h for contact changes and reset. The Wi-Fi password is separate. Use only the device Wi-Fi network.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
-                value = espTok, onValueChange = { espTok = it.take(64) }, label = { Text("ESP32 password") }, singleLine = true,
+                value = espTok, onValueChange = { espTok = it.take(64) }, label = { Text("ESP32 API token") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
-            Button(onClick = { onUpdate { it.copy(espToken = espTok) } }, modifier = Modifier.padding(top = 6.dp)) { Text("Password save karo") }
+            Button(onClick = { onUpdate { it.copy(espToken = espTok) } }, modifier = Modifier.padding(top = 6.dp)) { Text("Save API token") }
             val st = live.status
             if (st != null && st.latched) {
                 Text(
-                    "OVER-CURRENT LOCK LAGA HAI: supply band rahegi." + if (st.resetWaitS > 0) " ${st.resetWaitS} second baad reset ho payega." else " Pehle dikkat theek karo, phir reset karo.",
+                    if (live.isLive && st.canReset) "Reset ready · ${st.reason}" else "Trip locked · ${st.reason}",
                     fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp),
                 )
-                Button(onClick = onReset, enabled = st.resetWaitS == 0, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Over-current lock reset karo") }
+                Button(onClick = onReset, enabled = live.isLive && st.canReset, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Reset trip") }
             }
             resetStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)) }
         }
 
         SectionLabel("Flame sensor (ESP32 par live)")
-        FlameTuningCard(flameTuning, flameLive, flameStatus, live.connection == com.stsmn.monitor.domain.ConnectionState.LIVE || live.connection == com.stsmn.monitor.domain.ConnectionState.STALE, onRefreshFlame, onPushFlame)
+        FlameTuningCard(flameTuning, flameLive, flameStatus, live.isLive, live.status?.flameWritable == true, onRefreshFlame, onPushFlame)
 
         SectionLabel("Emergency number (silent SMS)")
         AppCard {
@@ -229,7 +230,7 @@ fun SettingsScreen(
             smsStatus?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             OutlinedTextField(
                 value = phoneText, onValueChange = { phoneText = it.take(20); contactErr = null },
-                label = { Text("Mobile number") }, placeholder = { Text("75050 45948  ya  +91 75050 45948") }, singleLine = true,
+                label = { Text("Mobile number") }, placeholder = { Text("+91 XXXXXXXXXX") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             )
@@ -246,7 +247,16 @@ fun SettingsScreen(
                     "Us service ko number aur alert ka text dikhta hai. Key ke bina sirf SMS jayega.",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
             )
-            Button(onClick = { contactErr = onSaveContact(phoneText, waKeyText) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Number save karo") }
+            Button(onClick = { contactErr = onSaveContact(phoneText, waKeyText) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Save on this phone") }
+            if (live.status?.phase?.isNotEmpty() == true && !settings.useBluetooth) {
+                Text("ESP32 modem · ${live.deviceAlertPhone?.takeIf { it.isNotBlank() } ?: "No confirmed number"}", fontSize = 13.sp)
+                Text("Phone and modem alerts are separate. Enabling both can send two messages.", fontSize = 12.sp)
+                OutlinedButton(
+                    onClick = { contactErr = onSaveDeviceContact(phoneText) },
+                    enabled = live.isLive && espTok == settings.espToken && espTok.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (phoneText.isBlank()) "Disable ESP32 SMS" else "Save number on ESP32") }
+            }
             contactErr?.let { Text(it, color = StsmnColors.Emergency, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             contactStatus?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             whatsappStatus?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
@@ -467,7 +477,9 @@ fun SettingsScreen(
             InfoRow("Lagataar fail hue polls", live.consecutiveFailures.toString())
             InfoRow("Firmware", s?.fw ?: "—")
             InfoRow("ESP32 kitni der se chal raha hai", s?.let { fmtUptime(it.uptimeMs) } ?: "—")
-            InfoRow("Relay ki halat", s?.let { if (it.relay) "ON (supply chalu)" else "OFF (supply band)" } ?: "—")
+            InfoRow("Relay command", s?.let { if (it.relay) "ON" else "OFF" } ?: "—")
+            InfoRow("Smoke sensor", validity(s?.smoke != null, s != null))
+            InfoRow("Flame sensor", validity(s?.flame != null, s != null))
             InfoRow("Temperature sensor", validity(s?.temperature != null, s != null))
             InfoRow("Voltage sensor", validity(s?.voltage != null, s != null))
             InfoRow("Current sensor", validity(s?.current != null, s != null))
@@ -481,8 +493,8 @@ fun SettingsScreen(
         AppCard {
             Text("Protection ESP32 par chalta hai", fontWeight = FontWeight.Bold)
             Text(
-                "Risk ki limits aur automatic cutoff ESP32 ke firmware (config.h) me set hain, is app se badal nahi sakte. " +
-                    "Phone band ho ya connect na ho, tab bhi ESP32 system ko bachata rehta hai.",
+                "Risk ki limits aur automatic cutoff ESP32 ke firmware (V37 settings.h) me set hain, is app se badal nahi sakte. " +
+                    "Low-voltage DC demo only. The app cannot verify the relay contacts.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -516,6 +528,7 @@ private fun FlameTuningCard(
     liveFlame: com.stsmn.monitor.domain.FlameLive?,
     status: String?,
     connected: Boolean,
+    writable: Boolean,
     onRefresh: () -> Unit,
     onPush: (com.stsmn.monitor.domain.FlameTuning, Boolean) -> Unit,
 ) {
@@ -523,7 +536,7 @@ private fun FlameTuningCard(
         while (connected) { onRefresh(); kotlinx.coroutines.delay(1500) }
     }
     AppCard {
-        if (!connected) { Text("Flame settings badalne ke liye ESP32 se Wi-Fi par connect ho jao.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); return@AppCard }
+        if (!connected) { Text("Connect to ESP32 Wi-Fi for live flame readings.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); return@AppCard }
         if (tuning == null) { Text(status ?: "ESP32 se flame settings padh rahe hain...", fontSize = 13.sp); return@AppCard }
         var local by androidx.compose.runtime.remember(tuning) { mutableStateOf(tuning) }
         liveFlame?.let {
@@ -532,6 +545,10 @@ private fun FlameTuningCard(
                 else "Sensor abhi: normal roshni ${it.base} mV, badlav ${it.dev} mV, flicker ${it.reversals}${if (it.flicker) " (aag jaisa)" else ""}, DO ${if (it.doOn) "ON" else "off"}, signal ${it.pct}%" + if (it.critical) "  FLAME!" else "",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (!writable) {
+            Text("Read-only diagnostics · V37 calibration is configured in the sketch.", fontSize = 13.sp)
+            return@AppCard
         }
         TuneSlider("Sensitivity: ${local.minDelta} mV badlav chahiye", "Zyada = roshni ko behtar ignore karta hai, badi aag chahiye", local.minDelta.toFloat(),
             com.stsmn.monitor.domain.FlameTuning.MIN_DELTA_RANGE.first.toFloat()..com.stsmn.monitor.domain.FlameTuning.MIN_DELTA_RANGE.last.toFloat(), 0,

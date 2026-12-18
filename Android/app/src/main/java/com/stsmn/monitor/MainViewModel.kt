@@ -63,11 +63,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _flameStatus = MutableStateFlow<String?>(null)
     val flameStatus: StateFlow<String?> = _flameStatus.asStateFlow()
 
+    suspend fun inspectChannel(name: String): String {
+        if (!live.value.isLive || live.value.viaBluetooth) return "Connect to device Wi-Fi"
+        return when (val r = repository.sensor(name)) {
+            is FetchResult.Failure -> r.message
+            is FetchResult.Body -> try {
+                val o = org.json.JSONObject(r.text)
+                require(o.getString("name") == name)
+                val state = o.getString("state").replace('_', ' ')
+                val value = if (o.isNull("value")) "N/A" else "${o.getDouble("value")} ${o.getString("unit")}"
+                val age = if (o.isNull("ageMs")) "" else " · ${o.getLong("ageMs")} ms old at request"
+                "$name · $state · $value$age · frame #${o.getLong("seq")}"
+            } catch (_: Exception) { "Invalid sensor response" }
+        }
+    }
+
     fun refreshFlame() {
         viewModelScope.launch {
             when (val r = repository.flameGet()) {
                 is FetchResult.Body -> FlameTuning.parse(r.text)?.let { (t, l) ->
-                    if (_flameTuning.value == null) _flameTuning.value = t
+                    _flameTuning.value = t
                     _flameLive.value = l
                     _flameStatus.value = null
                 } ?: run { _flameStatus.value = "ESP32 ka flame jawab padha nahi ja saka" }
@@ -77,6 +92,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun pushFlame(t: FlameTuning, relearn: Boolean = false) {
+        if (!live.value.isLive || live.value.status?.flameWritable != true) return
         _flameTuning.value = t.clamped()
         viewModelScope.launch {
             when (val r = repository.flamePost(t.toForm(relearn))) {
@@ -89,9 +105,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _resetStatus = MutableStateFlow<String?>(null)
     val resetStatus: StateFlow<String?> = _resetStatus.asStateFlow()
     fun resetLatch() {
+        if (!live.value.isLive || live.value.status?.canReset != true) return
         viewModelScope.launch {
             _resetStatus.value = when (val r = repository.resetLatch()) {
-                is FetchResult.Body -> "Reset bhej diya. Supply tabhi wapas aayegi jab saari readings safe hongi."
+                is FetchResult.Body -> "Reset requested. Waiting for the next device status."
                 is FetchResult.Failure -> "Reset nahi hua: ${r.message}"
             }
         }
@@ -152,10 +169,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun saveDeviceContact(rawPhone: String): String? {
+        val snapshot = live.value
+        if (!snapshot.isLive || snapshot.viaBluetooth || snapshot.host != settings.value.deviceHost)
+            return "Connect to the device over Wi-Fi first."
+        if (settings.value.espToken.isBlank()) return "Save the ESP32 API token first."
+        val phone = if (rawPhone.isBlank()) "" else AlertContact.normalize(rawPhone.trim())
+            ?: return "Enter a valid mobile number."
+        _contactStatus.value = "Updating device contact..."
+        viewModelScope.launch {
+            _contactStatus.value = when (val result = repository.sendAlertPhone(phone)) {
+                is FetchResult.Failure -> "Device update failed · ${result.message}"
+                is FetchResult.Body -> {
+                    val ok = runCatching {
+                        val o = org.json.JSONObject(result.text)
+                        o.getBoolean("ok") && o.getBoolean("smsEnabled") == phone.isNotBlank()
+                    }.getOrDefault(false)
+                    when {
+                        !ok -> "Device did not confirm the change."
+                        phone.isEmpty() -> "Device SMS disabled. Phone settings unchanged."
+                        else -> "Device saved ${AlertContact.mask(phone)}. SMS delivery unverified."
+                    }
+                }
+            }
+        }
+        return null
+    }
+
     fun saveAlertContact(rawPhone: String, whatsappKey: String): String? {
         val trimmed = rawPhone.trim()
         val phone = if (trimmed.isEmpty()) "" else AlertContact.normalize(trimmed)
-            ?: return "Ye sahi mobile number nahi hai. Jaise: 75050 45948 ya +91 75050 45948"
+            ?: return "Enter a valid mobile number with country code."
         updateSettings { it.copy(alertPhone = phone, whatsappKey = whatsappKey.trim()) }
         _contactStatus.value = if (phone.isEmpty()) "Alert number hata diya. SMS band."
             else "Number save ho gaya: ${AlertContact.mask(phone)}. EMERGENCY me SMS isi phone se apne aap jayega."

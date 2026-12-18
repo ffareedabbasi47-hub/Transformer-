@@ -42,7 +42,7 @@ class SmsAlertTest {
         assertTrue(m.contains("Current 0.40A"))
         assertTrue(m.contains("Flame"))
         assertFalse(m.contains("Voltage"))
-        assertTrue(m.contains("Supply cut off"))
+        assertTrue(m.contains("Relay command OFF"))
     }
 
     @Test fun gasVoltageAndOilAreListed() {

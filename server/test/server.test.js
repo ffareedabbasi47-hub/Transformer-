@@ -150,3 +150,19 @@ test('device added or revoked by the admin script is picked up without restart',
   assert.strictEqual(await cl, 1008); // revoked publisher is kicked
   await app.close();
 });
+
+test('V37 keeps unknown smoke and flame independent from relay and alarm', () => {
+  const { parseTelemetry } = require('../src/validate');
+  for (const smoke of [null, true, false]) {
+    for (const flame of [null, true, false]) {
+      const { value } = parseTelemetry({ ...good, smoke, flame });
+      assert.strictEqual(value.smoke, smoke);
+      assert.strictEqual(value.flame, flame);
+      assert.strictEqual(value.voltage, good.voltage);
+    }
+  }
+  for (const k of ['relay', 'alarm']) assert.ok(parseTelemetry({ ...good, [k]: null }).error);
+  for (const k of ['smoke', 'flame']) {
+    for (const v of ['false', undefined, 1]) assert.ok(parseTelemetry({ ...good, [k]: v }).error);
+  }
+});

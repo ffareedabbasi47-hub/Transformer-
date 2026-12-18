@@ -20,6 +20,7 @@ function parseTelemetry(m) {
   if (!Number.isInteger(m.risk) || m.risk < 0 || m.risk > 100) return { error: 'bad risk' };
   out.risk = m.risk;
   for (const k of ['smoke', 'flame', 'relay', 'alarm']) {
+    if ((k === 'smoke' || k === 'flame') && m[k] === null) { out[k] = null; continue; }
     if (typeof m[k] !== 'boolean') return { error: 'bad ' + k };
     out[k] = m[k];
   }

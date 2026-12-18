@@ -44,7 +44,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.10.2"
 
       - name: Build debug APK
         working-directory: ${{ env.ANDROID_DIR }}
@@ -104,7 +104,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.10.2"
       - name: Run unit tests
         working-directory: ${{ env.ANDROID_DIR }}
         run: |
@@ -148,7 +148,7 @@ jobs:
       - name: Install (exact pinned version) and test
         working-directory: ${{ env.SERVER_DIR }}
         run: |
-          npm install --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm audit --omit=dev --audit-level=high
           npm test
 
@@ -184,6 +184,15 @@ jobs:
           ./voltage_relay_test
           g++ -std=c++17 -O2 -I../ESP32/stsmn_firmware firmware/flame_fuzz_test.cpp -o flame_fuzz
           for s in 1 2 3 4 5; do ./flame_fuzz $s; done
+      - name: Verify V37.1 simulation and shared Android fixtures
+        working-directory: ${{ env.ROOT_DIR }}
+        run: |
+          dir=ESP32/STSMN_V37_1
+          g++ -x c++ -std=c++11 -O2 "$dir/simulation.cpp.test" -o /tmp/v37
+          /tmp/v37 > /tmp/frames
+          python3 "$dir/check.py" /tmp/frames
+          head -64 /tmp/frames | diff - Android/app/src/test/resources/v37.jsonl
+          tail -11 /tmp/frames
       - name: Syntax-check the sketch against host mocks (NOT the ESP32 core)
         working-directory: ${{ env.ROOT_DIR }}
         run: sh tests/firmware/compile_sketch.sh

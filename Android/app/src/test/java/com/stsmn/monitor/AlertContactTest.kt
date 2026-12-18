@@ -11,32 +11,32 @@ import org.junit.Test
 
 class AlertContactTest {
     @Test fun normalizesTheNumberFormatsPeopleType() {
-        assertEquals("+917505045948", AlertContact.normalize("7505045948"))
-        assertEquals("+917505045948", AlertContact.normalize("75050 45948"))
-        assertEquals("+917505045948", AlertContact.normalize("+91-75050-45948"))
-        assertEquals("+917505045948", AlertContact.normalize("917505045948"))
-        assertEquals("+917505045948", AlertContact.normalize("07505045948"))
+        assertEquals("+919000000048", AlertContact.normalize("9000000048"))
+        assertEquals("+919000000048", AlertContact.normalize("90000 00048"))
+        assertEquals("+919000000048", AlertContact.normalize("+91-90000-00048"))
+        assertEquals("+919000000048", AlertContact.normalize("919000000048"))
+        assertEquals("+919000000048", AlertContact.normalize("09000000048"))
         assertEquals("+14155550123", AlertContact.normalize("+14155550123"))
     }
 
     @Test fun rejectsBadNumbers() {
         assertNull(AlertContact.normalize(""))
         assertNull(AlertContact.normalize("12345"))
-        assertNull(AlertContact.normalize("75050abc948"))
+        assertNull(AlertContact.normalize("90000abc048"))
         assertNull(AlertContact.normalize("5505045948"))
-        assertNull(AlertContact.normalize("+91750504594812345678"))
+        assertNull(AlertContact.normalize("+91900000004812345678"))
     }
 
     @Test fun maskMatchesTheEspRule() {
-        assertEquals("+91********48", AlertContact.mask("+917505045948"))
+        assertEquals("+91********48", AlertContact.mask("+919000000048"))
         assertEquals("", AlertContact.mask("+91"))
     }
 
     @Test fun whatsappLinksAreEncoded() {
-        val u = AlertContact.waMeUrl("+917505045948", "STSMN ALERT & more")
-        assertEquals("https://wa.me/917505045948?text=STSMN%20ALERT%20%26%20more", u)
-        val c = AlertContact.callMeBotUrl("+917505045948", "hi there", "k e y")
-        assertTrue(c.startsWith("https://api.callmebot.com/whatsapp.php?phone=%2B917505045948&text=hi%20there&apikey=k%20e%20y"))
+        val u = AlertContact.waMeUrl("+919000000048", "STSMN ALERT & more")
+        assertEquals("https://wa.me/919000000048?text=STSMN%20ALERT%20%26%20more", u)
+        val c = AlertContact.callMeBotUrl("+919000000048", "hi there", "k e y")
+        assertTrue(c.startsWith("https://api.callmebot.com/whatsapp.php?phone=%2B919000000048&text=hi%20there&apikey=k%20e%20y"))
     }
 
     @Test fun statusParserReadsTheOptionalStrengthBlock() {

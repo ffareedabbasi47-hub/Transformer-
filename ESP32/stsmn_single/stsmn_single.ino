@@ -1341,7 +1341,7 @@ inline bool isValidPhone(const char* p) {
   return digits >= 8 && digits <= 15;
 }
 
-// Turns what a person types ("75050 45948", "+91-75050-45948", "917505045948") into "+<digits>".
+// Turns what a person types ("90000 00048", "+91-90000-00048", "919000000048") into "+<digits>".
 // 10 digits starting 6-9 are taken as an Indian mobile (+91). Returns false if the result is not a plausible number.
 inline bool normalizePhone(const char* in, char* out, size_t n) {
   char d[24]; size_t k = 0; bool plus = false;
@@ -1362,7 +1362,7 @@ inline bool normalizePhone(const char* in, char* out, size_t n) {
   return isValidPhone(out);
 }
 
-// "+917505045948" -> "+91*******48" (never the whole number over Wi-Fi; just enough for the person to recognise it).
+// "+919000000048" -> "+91*******48" (never the whole number over Wi-Fi; just enough for the person to recognise it).
 inline void maskPhone(const char* p, char* out, size_t n) {
   size_t len = strlen(p);
   if (n == 0) return;

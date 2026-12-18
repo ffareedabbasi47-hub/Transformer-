@@ -109,7 +109,7 @@ jobs:
         working-directory: ${{ env.ANDROID_DIR }}
         run: |
           set -o pipefail
-          gradle --no-daemon testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/unit.log"
+          gradle --no-daemon testDebugUnitTest lintRelease 2>&1 | tee "$RUNNER_TEMP/unit.log"
 
       # On failure, copy the important lines into annotations + the job summary, so the reason is visible
       # at the top of the run page (and readable by tools) without opening the long raw log.

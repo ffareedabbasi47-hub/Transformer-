@@ -2,7 +2,7 @@ name: ESP32 real compile
 
 on:
   push:
-    paths: ['ESP32/**', 'tools/make_single_ino.py', '.github/workflows/esp32-compile.yml']
+    paths: ['ESP32/**', 'tools/make_single_ino.py', 'tools/make_v37.py', '.github/workflows/esp32-compile.yml']
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,9 @@ jobs:
         core: ['3.3.5', '2.0.17']
         sketch: [single, multi, release]
         ble: ['off', 'on']
+        include:
+          - {core: '2.0.17', sketch: v37, ble: 'off'}
+          - {core: '3.3.5', sketch: v37, ble: 'off'}
     steps:
       - uses: actions/checkout@v4
       - name: Install arduino-cli
@@ -44,7 +47,12 @@ jobs:
           arduino-cli lib install OneWire DallasTemperature
       - name: Prepare sketch (placeholder password only; no real secrets)
         run: |
-          if [ "${{ matrix.sketch }}" = release ]; then
+          if [ "${{ matrix.sketch }}" = v37 ]; then
+            python3 tools/make_v37.py
+            git diff --exit-code ESP32/STSMN_V37/STSMN_V37.ino
+            mkdir -p /tmp/sk/STSMN_V37
+            sed -e 's/^#define WIFI_AP_PASSWORD .*/#define WIFI_AP_PASSWORD "ci-only-v37-wifi"/' -e 's/^#define STSMN_API_TOKEN .*/#define STSMN_API_TOKEN "ci-only-v37-test-token"/' ESP32/STSMN_V37/STSMN_V37.ino > /tmp/sk/STSMN_V37/STSMN_V37.ino
+          elif [ "${{ matrix.sketch }}" = release ]; then
             mkdir -p /tmp/sk/STSMN_final && cp ESP32/release/STSMN_final.ino /tmp/sk/STSMN_final/
             sed -i 's|^#define WIFI_AP_PASSWORD .*|#define WIFI_AP_PASSWORD "ci-compile-only-pass1"|' /tmp/sk/STSMN_final/STSMN_final.ino
           elif [ "${{ matrix.sketch }}" = single ]; then

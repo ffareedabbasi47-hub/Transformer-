@@ -1,6 +1,6 @@
 # V37.1 firmware for Android 1.3.0
 
-Download the entire sketch directory. Run `python configure.py` here once to create a local private.h or copy private.h.example to private.h and fill both empty credentials with distinct random values (Wi-Fi 8–63 characters, token 16–64). Keep private.h private. Preserve your existing V37 credentials by copying your local private.h instead. No phone number is bundled.
+For a single file use [STSMN_V37.ino](../STSMN_V37/STSMN_V37.ino). For this modular version download the entire sketch directory. Run `python configure.py` here once to create a local private.h or copy private.h.example to private.h and fill both empty credentials with distinct random values (Wi-Fi 8–63 characters, token 16–64). Keep private.h private. Preserve your existing V37 credentials by copying your local private.h instead. No phone number is bundled.
 
 ## Build
 
@@ -28,6 +28,6 @@ The recorded host run used Zig 0.13.0 in C++11 mode on Windows. The program writ
 
 ## Android 1.3.0 pairing
 
-Use Wi-Fi mode with STSMN-TR001. Stay connected if Android warns that this network has no internet. Set the app host to 192.168.4.1 and connect. The phone uses WIFI_AP_PASSWORD to join Wi-Fi. For changes to the saved alert number and trip resets, save STSMN_API_TOKEN separately under Settings in the app. Both are in private.h . They are not packaged in the APK. Use only the isolated demo network. Device HTTP is unencrypted.
+Use Wi-Fi mode with STSMN-TR001. Stay connected if Android warns that this network has no internet. Set the app host to 192.168.4.1 and connect. The phone uses WIFI_AP_PASSWORD to join Wi-Fi. For changes to the saved alert number and trip resets, save STSMN_API_TOKEN separately under Settings in the app. Both are in private.h. They are not packaged in the APK. Use only the isolated demo network. Device HTTP is unencrypted.
 
 Sensor Data shows all channels. Read requests one channel snapshot including its frame number and age at request time. The app reads phase, faultMask, trips, resetReady and nullable smoke/flame. V37.1 advertises protocol 37 and read-only flame diagnostics. The reset endpoint refuses stale frames with 503 and an absent trip with 409. Check the next live frame for the outcome.

@@ -36,3 +36,11 @@ The suite ran 10,000 deterministic seeded variations across ten families. C++ re
 No board was flashed or electrically tested. Verify sensor calibration, no-load offset, relay polarity and actual contact behavior, disconnects, noise, timing under load, brownouts, storage failures, network clients and SMS reception on an isolated low-voltage demonstration rig. The calibration flags remain unverified. A plausible floating voltage or stuck signal can resemble a real reading. If the voltage input only sees power after the relay closes, this version intentionally stays inhibited at startup. Contact position cannot be inferred from GPIO alone. Modem acceptance does not establish handset delivery. In-memory alerts do not survive power loss. Phone pairing and authenticated device changes still need a physical test.
 
 No mains or real transformer use. This prototype is not certified protection equipment.
+
+## Repository review for Android 1.3.0
+
+- Android release build and signature verification are separate from the debug APK built in CI. Release lint reported zero errors and eleven warnings. Remaining items include SDK and dependency updates, local HTTP, backup rules and a design editor warning. Treat the ESP32 Wi-Fi as an isolated demo network.
+- The Node server now preserves unknown smoke and flame readings while requiring explicit relay and alarm booleans. Nine Node tests passed. The ws dependency was updated from 8.21.3 to 8.23.3 and the production npm audit reported zero known vulnerabilities at review time.
+- Host tests compare the complete 64-frame fixture with the Android tests. CI also runs legacy firmware tests. The standalone file is generated from the modular sources by tools/make_v37.py. Only the public configuration template is used.
+- Checked the tracked inventory for local device credentials, the old alert number and release key material. Removed personal examples from current files. Historical commits remain unchanged.
+- This is a build, dependency and cross-component review. It does not certify every path, real hardware, live SMS, maps, device pairing, cloud deployment or the absence of defects.

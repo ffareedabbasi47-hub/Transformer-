@@ -1,6 +1,6 @@
 # Current firmware
 
-[V37.1 sketch and setup](STSMN_V37_1/) · [Arduino entry point](STSMN_V37_1/STSMN_V37_1.ino)
+[V37.1 sketch and setup](STSMN_V37_1/) · [Full standalone sketch](STSMN_V37/STSMN_V37.ino)
 
 The following notes describe the legacy firmware only.
 

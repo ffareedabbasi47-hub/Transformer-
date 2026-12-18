@@ -5,10 +5,11 @@ ESP32 (protection controller) → local Wi-Fi → Android app (dashboard).
 
 ## V37.1 firmware and Android 1.3.0
 
-- [V37 Arduino sketch (.ino)](ESP32/STSMN_V37_1/STSMN_V37_1.ino) · [Complete sketch folder and setup](ESP32/STSMN_V37_1/) · [Download firmware ZIP](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN_V37_1.zip)
+- **[V37 full code in one .ino file](ESP32/STSMN_V37/STSMN_V37.ino)** · [Download raw sketch](https://raw.githubusercontent.com/ffareedabbasi47-hub/Transformer-/main/ESP32/STSMN_V37/STSMN_V37.ino)
+- [Modular sketch folder and setup](ESP32/STSMN_V37_1/) · [Download firmware ZIP](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN_V37_1.zip)
 - [Download signed release APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN-1.3.0.apk) · [Android source](Android/) · [Validation](docs/STSMN_V37_VALIDATION.md)
 
-The .ino is the entry point. Keep the accompanying headers in the same folder. The other ESP32 sketch directories are older versions. Use the V37.1 directory for this app. The relay is on GPIO21, unchanged from V36.
+Both options contain V37.1. The standalone sketch includes all project code. The modular entry point loads controller.h and requires its folder. Choose one version. The remaining ESP32 folders are legacy builds. The relay is on GPIO21, unchanged from V36.
 
 ### 1. Android
 Install the release APK on Android 7 or later. A previous debug build may have a different signing certificate. Back up settings and history before replacing any installation. Keep the signing key for future updates. The repository contains no signing key.
@@ -16,7 +17,9 @@ Install the release APK on Android 7 or later. A previous debug build may have a
 To build from source, use JDK 17, Gradle 8.10.2 and Android SDK 35. From Android run `gradle testDebugUnitTest assembleDebug`. Release builds use the signing environment variables in app/build.gradle.kts.
 
 ### 2. ESP32
-Extract the firmware ZIP. Inside STSMN_V37_1, run `python configure.py` once or follow the manual steps in the [firmware guide](ESP32/STSMN_V37_1/README.md). Keep private.h local. Open STSMN_V37_1.ino with the ESP32 Dev Module profile or run `pio run` in that folder. Use only an isolated low-voltage DC demo. No real transformer or mains connection.
+For one file, save STSMN_V37.ino in a folder named STSMN_V37. Set WIFI_AP_PASSWORD and STSMN_API_TOKEN near the top to distinct private values. Install OneWire and DallasTemperature and use ESP32 Dev Module. Do not publish your configured copy.
+
+For the modular version, extract the firmware ZIP. Inside STSMN_V37_1, run `python configure.py` once or follow the manual steps in the [firmware guide](ESP32/STSMN_V37_1/README.md). Keep private.h local. Open STSMN_V37_1.ino with the ESP32 Dev Module profile or run `pio run` in that folder. Use only an isolated low-voltage DC demo. No real transformer or mains connection.
 
 ### 3. Pair and verify
 Join STSMN-TR001 using WIFI_AP_PASSWORD from private.h and keep the connection without internet. In the app choose Wi-Fi and 192.168.4.1. Save STSMN_API_TOKEN separately in Settings for device changes. Read individual channels in Sensor Data. Unavailable readings remain unknown. Check readiness and trip state on the dashboard. The relay display reports a command only. Physical contacts are unverified.

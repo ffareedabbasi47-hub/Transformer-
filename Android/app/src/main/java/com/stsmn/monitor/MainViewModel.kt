@@ -105,11 +105,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _resetStatus = MutableStateFlow<String?>(null)
     val resetStatus: StateFlow<String?> = _resetStatus.asStateFlow()
     fun resetLatch() {
-        if (!live.value.isLive || live.value.status?.canReset != true) return
+        if (!live.value.isLive || live.value.status?.canStart != true) return
         viewModelScope.launch {
             _resetStatus.value = when (val r = repository.resetLatch()) {
-                is FetchResult.Body -> "Reset requested. Waiting for the next device status."
-                is FetchResult.Failure -> "Reset nahi hua: ${r.message}"
+                is FetchResult.Body -> "Start requested. Check live relay status."
+                is FetchResult.Failure -> "Start nahi hua: ${r.message}"
             }
         }
     }

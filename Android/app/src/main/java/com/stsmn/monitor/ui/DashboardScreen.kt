@@ -74,19 +74,19 @@ fun DashboardScreen(
             AppCard {
                 Text(if (live.isLive) s.phaseLabel else "Last known · ${s.phaseLabel}", fontWeight = FontWeight.Bold)
                 Text("${s.reason} · Relay command ${if (s.relay) "ON" else "OFF"}", fontSize = 13.sp)
-                Text("Contact position unverified · ${s.trips} trips", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No contact feedback · ${s.trips} trips", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (s.uncalibrated) Text("Calibration unverified", color = StsmnColors.Warning, fontSize = 12.sp)
             }
         } else if (live.isLive && s != null && !s.relay) BigBanner("RELAY COMMAND OFF", StsmnColors.Warning)
 
-        if (s != null && s.latched) {
-            AppCard(container = StsmnColors.Emergency.copy(alpha = 0.14f)) {
-                Text("PROTECTION LOCK", fontWeight = FontWeight.Bold, color = StsmnColors.Emergency)
+        if (s != null && !s.relay && s.protocol == 37) {
+            AppCard() {
+                Text("Motor control", fontWeight = FontWeight.Bold)
                 Text(
-                    if (s.canReset && live.isLive) "Readings stable. Manual reset available." else "Waiting for healthy readings and reset permission.",
+                    if (s.canStart && live.isLive) "Check motor clearance before starting." else "Start unavailable. Check live status above.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
                 )
-                Button(onClick = onReset, enabled = live.isLive && s.canReset, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Reset lock") }
+                Button(onClick = onReset, enabled = live.isLive && s.canStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Start") }
                 resetStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
             }
         }

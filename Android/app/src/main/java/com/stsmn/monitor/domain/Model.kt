@@ -44,14 +44,21 @@ data class StsmnStatus(
     val protocol: Int = 0,
     val trips: Int = 0,
 ) {
+    val canStart: Boolean get() = protocol == 37 && phase == "START_READY" &&
+        !relay && !alarm && status == SystemStatus.SAFE && faultMask == 0 &&
+        !oilLow && invalidSensors().isEmpty()
     val canReset: Boolean get() = latched && faultMask == 0 && resetWaitS == 0 &&
         (if (phase.isEmpty() && protocol == 0) true else resetReady && phase == "RESET_READY")
     val phaseLabel: String get() = when (phase) {
         "CALIBRATING" -> "Calibrating sensors"
         "SELF_TEST" -> "Checking sensor stability"
         "SENSOR_FAULT" -> "Sensor unavailable"
-        "TRIP_LOCK" -> "Protection locked"
-        "RESET_READY" -> "Ready for manual reset"
+        "TRIP_LOCK" -> "Protection active"
+        "RESET_READY" -> "Update firmware to use Start"
+        "START_READY" -> "Ready to start"
+        "STOPPED" -> "Motor stopped"
+        "RECOVERING" -> "Checking stability"
+        "TRIPPED" -> "Emergency stop"
         "MONITORING" -> "Monitoring"
         "HOLD" -> "Startup or interlock hold"
         "OIL_CHECK" -> "Checking oil level"

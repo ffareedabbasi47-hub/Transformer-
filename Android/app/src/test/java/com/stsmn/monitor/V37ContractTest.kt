@@ -10,6 +10,15 @@ class V37ContractTest {
     private val frames = javaClass.getResourceAsStream("/v37.jsonl")!!.bufferedReader().use { it.readLines() }
     private fun decode(frame: String) = (StatusParser.parse(frame) as ParseResult.Valid).status
 
+    @Test fun startRequiresReadyLiveData() {
+        val base = decode(frames.first()).copy(phase="START_READY", relay=false, status=SystemStatus.SAFE, alarm=false)
+        assertTrue(base.canStart)
+        assertFalse(base.copy(phase="RESET_READY").canStart)
+        assertFalse(base.copy(alarm=true).canStart)
+        assertFalse(base.copy(faultMask=2).canStart)
+        assertFalse(base.copy(current=null).canStart)
+        assertFalse(base.copy(relay=true).canStart)
+    }
     @Test fun allFirmwareMasks() {
         assertEquals(64, frames.size)
         frames.forEachIndexed { mask, raw ->

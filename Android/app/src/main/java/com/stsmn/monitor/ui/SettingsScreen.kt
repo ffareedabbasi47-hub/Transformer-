@@ -179,10 +179,10 @@ fun SettingsScreen(
             SwitchRow("App khulte hi apne aap connect karo", settings.autoConnect) { v -> onUpdate { it.copy(autoConnect = v) } }
         }
 
-        SectionLabel("Device API token and trip reset")
+        SectionLabel("Device API token")
         AppCard {
             Text(
-                "V37 uses STSMN_API_TOKEN from private.h for contact changes and reset. The Wi-Fi password is separate. Use only the device Wi-Fi network.",
+                "V37 uses STSMN_API_TOKEN from private.h for contact changes and motor Start. The Wi-Fi password is separate. Use only the device Wi-Fi network.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
@@ -191,13 +191,7 @@ fun SettingsScreen(
             )
             Button(onClick = { onUpdate { it.copy(espToken = espTok) } }, modifier = Modifier.padding(top = 6.dp)) { Text("Save API token") }
             val st = live.status
-            if (st != null && st.latched) {
-                Text(
-                    if (live.isLive && st.canReset) "Reset ready · ${st.reason}" else "Trip locked · ${st.reason}",
-                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp),
-                )
-                Button(onClick = onReset, enabled = live.isLive && st.canReset, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Reset trip") }
-            }
+            Text("Use Start on the live dashboard after checking the motor.")
             resetStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)) }
         }
 

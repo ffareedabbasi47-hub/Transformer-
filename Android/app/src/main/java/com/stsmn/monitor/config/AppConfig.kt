@@ -6,7 +6,6 @@ object AppConfig {
     const val API_PORT = 80
     const val STATUS_PATH = "/api/status"
     const val CONTACT_PATH = "/api/contact"
-    const val RESET_PATH = "/api/start"
     const val FLAME_PATH = "/api/flame"
     const val HEALTH_PATH = "/api/health"
     const val GPS_POLL_EVERY_MS = 5_000L

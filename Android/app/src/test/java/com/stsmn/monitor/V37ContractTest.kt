@@ -19,6 +19,15 @@ class V37ContractTest {
         assertFalse(base.copy(current=null).canStart)
         assertFalse(base.copy(relay=true).canStart)
     }
+    @Test fun estimateNeverEnablesStart() {
+        val frame = JSONObject(frames.first()).put("status","INVALID").put("current",JSONObject.NULL)
+            .put("faultMask",2).put("currentEstimate",0.10)
+        val s = decode(frame.toString())
+        assertEquals(0.10,s.currentEstimate!!,0.0001)
+        assertNull(s.current)
+        assertFalse(s.canStart)
+        assertNull(decode(frame.put("currentEstimate",31.0).toString()).currentEstimate)
+    }
     @Test fun allFirmwareMasks() {
         assertEquals(64, frames.size)
         frames.forEachIndexed { mask, raw ->

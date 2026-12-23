@@ -25,6 +25,7 @@ object StsmnColors {
 }
 
 fun statusColor(s: SystemStatus): Color = when (s) {
+    SystemStatus.INVALID -> StsmnColors.Stale
     SystemStatus.SAFE -> StsmnColors.Safe
     SystemStatus.WARNING -> StsmnColors.Warning
     SystemStatus.EMERGENCY -> StsmnColors.Emergency

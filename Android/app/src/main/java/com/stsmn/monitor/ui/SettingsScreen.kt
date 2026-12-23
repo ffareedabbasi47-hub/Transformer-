@@ -74,15 +74,10 @@ fun SettingsScreen(
     flameStatus: String?,
     onRefreshFlame: () -> Unit,
     onPushFlame: (com.stsmn.monitor.domain.FlameTuning, Boolean) -> Unit,
-    resetStatus: String?,
-    onReset: () -> Unit,
 ) {
     var espTok by androidx.compose.runtime.remember(settings.espToken) { mutableStateOf(settings.espToken) }
     var phoneText by rememberSaveable { mutableStateOf(settings.alertPhone) }
     var waKeyText by rememberSaveable { mutableStateOf(settings.whatsappKey) }
-    val smsContext = androidx.compose.ui.platform.LocalContext.current
-    var smsGranted by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(smsContext, android.Manifest.permission.SEND_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val smsPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { smsGranted = it }
     var contactErr by rememberSaveable { mutableStateOf<String?>(null) }
     var host by rememberSaveable { mutableStateOf(settings.deviceHost) }
     var blePw by rememberSaveable { mutableStateOf(settings.blePassword) }
@@ -182,7 +177,7 @@ fun SettingsScreen(
         SectionLabel("Device API token")
         AppCard {
             Text(
-                "V37 uses STSMN_API_TOKEN from private.h for contact changes and motor Start. The Wi-Fi password is separate. Use only the device Wi-Fi network.",
+                "V37 uses STSMN_API_TOKEN from private.h for contact changes. The Wi-Fi password is separate. Use only the device Wi-Fi network.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
@@ -191,37 +186,14 @@ fun SettingsScreen(
             )
             Button(onClick = { onUpdate { it.copy(espToken = espTok) } }, modifier = Modifier.padding(top = 6.dp)) { Text("Save API token") }
             val st = live.status
-            Text("Use Start on the live dashboard after checking the motor.")
-            resetStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)) }
         }
 
         SectionLabel("Flame sensor (ESP32 par live)")
         FlameTuningCard(flameTuning, flameLive, flameStatus, live.isLive, live.status?.flameWritable == true, onRefreshFlame, onPushFlame)
 
-        SectionLabel("Emergency number (silent SMS)")
+        SectionLabel("ESP32 emergency alerts")
         AppCard {
-            Text(
-                "Yaha koi bhi mobile number save karo. EMERGENCY (ya risk 80 se upar) hone par ye phone bina SMS screen khole apne aap is number par alert SMS bhejta hai " +
-                    "(is phone me SIM aur balance chahiye). Number sirf is phone ki app me store hota hai.",
-                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Silent SMS alert", fontWeight = FontWeight.SemiBold)
-                Switch(checked = settings.smsEnabled, onCheckedChange = { v -> onUpdate { it.copy(smsEnabled = v) } })
-            }
-            Text("Dobara SMS kitni der baad", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppConfig.SMS_COOLDOWN_CHOICES_MS.forEach { ms ->
-                    FilterChip(selected = settings.smsCooldownMs == ms, onClick = { onUpdate { it.copy(smsCooldownMs = ms) } }, label = { Text("${ms / 60_000L} min") })
-                }
-            }
-            if (!smsGranted) {
-                Text("SMS permission nahi mili, jab tak allow nahi karoge SMS nahi jayega.", fontSize = 13.sp, color = StsmnColors.Emergency, modifier = Modifier.padding(top = 8.dp))
-                OutlinedButton(onClick = { smsPermLauncher.launch(android.Manifest.permission.SEND_SMS) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("SMS permission do") }
-            } else {
-                OutlinedButton(onClick = onTestSms, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Test SMS bhejo") }
-            }
-            smsStatus?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            Text("SIM800L sends emergency SMS. Connect to the ESP32 and save the number on the device. Phone settings are separate.", fontSize = 13.sp)
             OutlinedTextField(
                 value = phoneText, onValueChange = { phoneText = it.take(20); contactErr = null },
                 label = { Text("Mobile number") }, placeholder = { Text("+91 XXXXXXXXXX") }, singleLine = true,
@@ -238,7 +210,7 @@ fun SettingsScreen(
             Text(
                 "WhatsApp app khud bhejti hai (koi button nahi), jab app khuli ho aur phone me internet ho. Ye free callmebot.com service se hota hai. " +
                     "Wahan ek baar setup karna padta hai: is number ki key lo aur upar paste karo. " +
-                    "Us service ko number aur alert ka text dikhta hai. Key ke bina sirf SMS jayega.",
+                    "Us service ko number aur alert ka text dikhta hai. SIM800L settings alag hain.",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
             )
             Button(onClick = { contactErr = onSaveContact(phoneText, waKeyText) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Save on this phone") }

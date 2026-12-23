@@ -1,7 +1,7 @@
 package com.stsmn.monitor.domain
 
 enum class SystemStatus {
-    SAFE, WARNING, EMERGENCY;
+    SAFE, WARNING, EMERGENCY, INVALID;
 
     companion object {
         fun parse(value: String): SystemStatus? = values().firstOrNull { it.name == value }
@@ -37,6 +37,8 @@ data class StsmnStatus(
     val uncalibrated: Boolean = false,
     val reason: String = "",
     val phase: String = "",
+    val currentEstimate: Double? = null,
+    val currentNoiseA: Double? = null,
     val faultMask: Int = 0,
     val sensorStates: Map<String, String> = emptyMap(),
     val resetReady: Boolean = false,
@@ -52,11 +54,11 @@ data class StsmnStatus(
     val phaseLabel: String get() = when (phase) {
         "CALIBRATING" -> "Calibrating sensors"
         "SELF_TEST" -> "Checking sensor stability"
-        "SENSOR_FAULT" -> "Sensor unavailable"
+        "SENSOR_FAULT" -> "Invalid sensor data"
         "TRIP_LOCK" -> "Protection active"
-        "RESET_READY" -> "Update firmware to use Start"
-        "START_READY" -> "Ready to start"
-        "STOPPED" -> "Motor stopped"
+        "RESET_READY" -> "Legacy relay state"
+        "START_READY" -> "Monitoring · relay open"
+        "STOPPED" -> "Relay open"
         "RECOVERING" -> "Checking stability"
         "TRIPPED" -> "Emergency stop"
         "MONITORING" -> "Monitoring"
@@ -78,7 +80,7 @@ enum class EventType(val label: String) {
     STATUS_CHANGED("Status changed"),
     EMERGENCY("Emergency"),
     RELAY_CHANGED("Relay changed"),
-    SENSOR_INVALID("Sensor unavailable"),
+    SENSOR_INVALID("Invalid sensor data"),
     DEVICE_RESTART("Device restarted"),
     CONNECTION_LOST("Connection lost"),
     CONNECTION_RESTORED("Connection restored"),

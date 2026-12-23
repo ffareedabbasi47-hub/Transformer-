@@ -66,6 +66,7 @@ object FleetParser {
         d.link == FleetLink.OFFLINE -> MarkerState.OFFLINE
         d.link == FleetLink.STALE || !cloudOnline -> MarkerState.STALE
         else -> when (d.status) {
+            SystemStatus.INVALID -> MarkerState.STALE
             SystemStatus.SAFE -> MarkerState.SAFE
             SystemStatus.WARNING -> MarkerState.WARNING
             SystemStatus.EMERGENCY -> MarkerState.EMERGENCY

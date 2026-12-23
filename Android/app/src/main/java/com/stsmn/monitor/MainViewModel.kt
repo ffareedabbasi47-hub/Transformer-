@@ -102,18 +102,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val _resetStatus = MutableStateFlow<String?>(null)
-    val resetStatus: StateFlow<String?> = _resetStatus.asStateFlow()
-    fun resetLatch() {
-        if (!live.value.isLive || live.value.status?.canStart != true) return
-        viewModelScope.launch {
-            _resetStatus.value = when (val r = repository.resetLatch()) {
-                is FetchResult.Body -> "Start requested. Check live relay status."
-                is FetchResult.Failure -> "Start nahi hua: ${r.message}"
-            }
-        }
-    }
-
     private val alertLevels = mutableMapOf<String, SystemStatus>()
 
     private var wantConnected = false
@@ -135,7 +123,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 now.forEach { (id, v) ->
                     val prev = alertLevels[id]
                     val level = v.first
-                    if (SmsAlert.shouldAlert(level, v.second)) sendSmsIfDue(id, level, v.second, v.third)
+                    // Local emergency SMS is handled by the ESP32 and SIM800L.
                     if (level == prev) return@forEach
                     alertLevels[id] = level
                     when (level) {
@@ -201,8 +189,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val phone = if (trimmed.isEmpty()) "" else AlertContact.normalize(trimmed)
             ?: return "Enter a valid mobile number with country code."
         updateSettings { it.copy(alertPhone = phone, whatsappKey = whatsappKey.trim()) }
-        _contactStatus.value = if (phone.isEmpty()) "Alert number hata diya. SMS band."
-            else "Number save ho gaya: ${AlertContact.mask(phone)}. EMERGENCY me SMS isi phone se apne aap jayega."
+        _contactStatus.value = if (phone.isEmpty()) "Phone contact removed. ESP32 settings unchanged."
+            else "Number save ho gaya: ${AlertContact.mask(phone)}. SIM800L ke liye ESP32 par bhi save karein."
         val key = whatsappKey.trim()
         if (phone.isNotEmpty() && key.isNotEmpty()) viewModelScope.launch {
             val err = whatsApp.send(phone, "STSMN: automatic WhatsApp alerts are connected to this number.", key)

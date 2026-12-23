@@ -14,7 +14,8 @@ object MarkerStateMapper {
         val s = live.status
         return when (live.connection) {
             ConnectionState.LIVE -> when (s?.status) {
-                SystemStatus.SAFE -> MarkerState.SAFE
+                SystemStatus.INVALID -> MarkerState.STALE
+            SystemStatus.SAFE -> MarkerState.SAFE
                 SystemStatus.WARNING -> MarkerState.WARNING
                 SystemStatus.EMERGENCY -> MarkerState.EMERGENCY
                 null -> MarkerState.OFFLINE

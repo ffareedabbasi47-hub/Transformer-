@@ -56,6 +56,9 @@ object StatusParser {
                 temperature = temperature,
                 voltage = voltage,
                 current = current,
+                currentEstimate = if (current == null && mask and 2 != 0)
+                    obj.optDouble("currentEstimate", Double.NaN).takeIf { it.isFinite() && it in 0.0..30.0 } else null,
+                currentNoiseA = obj.optDouble("currentNoiseA",Double.NaN).takeIf { it.isFinite() && it >= 0 },
                 smoke = smoke,
                 flame = flame,
                 oilLevel = oil?.roundToInt(),

@@ -155,8 +155,6 @@ fun StsmnApp(vm: MainViewModel) {
                         } else DashboardScreen(
                             live, settings, fleet, onConnect = connectWithPerm,
                             onOpenSensors = { tab = Tab.SENSORS.ordinal }, onOpenDiagnostics = { tab = Tab.DIAGNOSTICS.ordinal },
-                            resetStatus = vm.resetStatus.collectAsStateWithLifecycle().value,
-                            onReset = vm::resetLatch,
                         )
                     Tab.MAP -> EarthScreen(
                         devices, fleet, settings.cloudEnabled, selectedId,
@@ -190,8 +188,6 @@ fun StsmnApp(vm: MainViewModel) {
                         flameStatus = vm.flameStatus.collectAsStateWithLifecycle().value,
                         onRefreshFlame = vm::refreshFlame,
                         onPushFlame = vm::pushFlame,
-                        resetStatus = vm.resetStatus.collectAsStateWithLifecycle().value,
-                        onReset = vm::resetLatch,
                     )
                 }
               }

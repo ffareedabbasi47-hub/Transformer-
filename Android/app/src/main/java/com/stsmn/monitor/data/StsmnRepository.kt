@@ -192,7 +192,6 @@ class StsmnRepository(
     suspend fun sensor(name: String): FetchResult = client.sensor(settings.value.deviceHost, name)
     suspend fun flameGet(): FetchResult = client.fetchFlame(settings.value.deviceHost)
     suspend fun flamePost(form: Map<String, String>): FetchResult = client.postFlame(settings.value.deviceHost, form + ("token" to settings.value.espToken))
-    suspend fun resetLatch(): FetchResult = client.postReset(settings.value.deviceHost, settings.value.espToken)
 
     suspend fun sendAlertPhone(phone: String): FetchResult {
         val s = settings.value

@@ -3,11 +3,24 @@
 ESP32 (protection controller) → local Wi-Fi → Android app (dashboard).
 **LOW-VOLTAGE DEMO ONLY – never connect to 230 V mains or a real transformer.**
 
-## Android 1.4.0 and ESP32 V37.3
+## Android 1.7.0 and ESP32 V38.1
+
+**[Download signed APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.7.0/STSMN-1.7.0.apk)** · [Complete sketch](ESP32/STSMN_V381_GPIO39/STSMN_V381_GPIO39.ino) · [Download INO](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.7.0/STSMN_V381_GPIO39.ino) · [Release notes](https://github.com/ffareedabbasi47-hub/Transformer-/releases/tag/v1.7.0)
+
+**Automatic relay operation. Use only an isolated low-voltage indicator demo.** Keep load power disconnected during startup and calibration. The relay can energize without an app command after startup and recovery. Physical contact position is unverified. Do not use this prototype for safety-critical control or with a load that could cause harm on restart.
+
+- Green indicates SAFE. Yellow starts at 55 and clears below 45. Low oil and voltage contribute points without forcing the score to 55. Red and buzzer indicate emergency at 80 or a critical event.
+- The current channel retains the 30 A ACS712 on GPIO39, 3 A warning and 5 A trip after 1.5 seconds. GPIO21 controls the relay. The displayed current is not a calibrated reference. A previous unloaded test produced false current readings when the relay switched. Check against a reference instrument before relying on readings.
+- The relay stays open during the first 15 seconds and until inputs are ready, including MQ2 warm-up. After a trip, recovery requires valid inputs below 60 for 10 seconds and normal conditions for 3 more seconds. Persistent sensor loss inhibits the output. Stale frames and controller faults can inhibit it immediately.
+- The dashboard monitors the ESP32. There is no motor Start or Reset Lock button. Emergency SMS uses the ESP32 modem. No phone SMS permission is required.
+
+Save the INO inside a folder named STSMN_V381_GPIO39. Set unique private WIFI_AP_PASSWORD and STSMN_API_TOKEN values before compiling. Use ESP32 Dev Module, OneWire 2.3.8 and DallasTemperature 3.11.0. Keep the configured sketch private.
+
+## Previous release — Android 1.4.0 and ESP32 V37.3
 
 **[Download signed Android APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.4.0/STSMN-1.4.0.apk)** · [Full Arduino sketch](ESP32/STSMN_V373/STSMN_V373.ino) · [Release files](https://github.com/ffareedabbasi47-hub/Transformer-/releases/tag/v1.4.0) · [Android source](Android/)
 
-Use this pair together. V37.3 requires a manual **Start** after startup, sensor loss or a cleared emergency. The app sends Start only when live readings indicate readiness. Relay contact position is not measured.
+The previous V37.3 requires a manual **Start** after startup, sensor loss or a cleared emergency. The app sends Start only when live readings indicate readiness. Relay contact position is not measured.
 
 Save STSMN_V373.ino in a folder named STSMN_V373. Set distinct private WIFI_AP_PASSWORD and STSMN_API_TOKEN values, then enter the same API token in the app. Install OneWire 2.3.8 and DallasTemperature 3.11.0. Select ESP32 Dev Module. Keep your configured sketch private.
 
@@ -19,7 +32,7 @@ This DC demo uses an ACS712 30 A on GPIO34, a 10 kΩ / 20.02 kΩ divider, a meas
 - [Modular sketch folder and setup](ESP32/STSMN_V37_1/) · [Download firmware ZIP](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN_V37_1.zip)
 - [Download signed release APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.3.0/STSMN-1.3.0.apk) · [Android source](Android/) · [Validation](docs/STSMN_V37_VALIDATION.md)
 
-Both previous options contain V37.1. The standalone sketch includes all project code. The modular entry point loads controller.h and requires its folder. Choose one version. Use the V37.3 link above for Android 1.4.0. The relay is on GPIO21, unchanged from V36.
+Both previous options contain V37.1. The standalone sketch includes all project code. The modular entry point loads controller.h and requires its folder. Choose one version. Use V38.1 with Android 1.7.0. The relay is on GPIO21, unchanged from V36.
 
 ### 1. Android
 Install the release APK on Android 7 or later. A previous debug build may have a different signing certificate. Back up settings and history before replacing any installation. Keep the signing key for future updates. The repository contains no signing key.

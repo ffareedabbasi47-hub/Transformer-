@@ -46,8 +46,6 @@ fun DashboardScreen(
     onConnect: () -> Unit,
     onOpenSensors: () -> Unit,
     onOpenDiagnostics: () -> Unit,
-    resetStatus: String?,
-    onReset: () -> Unit,
 ) {
     val s = live.status
     val nowElapsed by rememberElapsedNow()
@@ -70,27 +68,6 @@ fun DashboardScreen(
 
         HeroCard(live, onConnect)
 
-        if (s != null && s.phase.isNotEmpty()) {
-            AppCard {
-                Text(if (live.isLive) s.phaseLabel else "Last known · ${s.phaseLabel}", fontWeight = FontWeight.Bold)
-                Text("${s.reason} · Relay command ${if (s.relay) "ON" else "OFF"}", fontSize = 13.sp)
-                Text("No contact feedback · ${s.trips} trips", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (s.uncalibrated) Text("Calibration unverified", color = StsmnColors.Warning, fontSize = 12.sp)
-            }
-        } else if (live.isLive && s != null && !s.relay) BigBanner("RELAY COMMAND OFF", StsmnColors.Warning)
-
-        if (s != null && !s.relay && s.protocol == 37) {
-            AppCard() {
-                Text("Motor control", fontWeight = FontWeight.Bold)
-                Text(
-                    if (s.canStart && live.isLive) "Check motor clearance before starting." else "Start unavailable. Check live status above.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
-                )
-                Button(onClick = onReset, enabled = live.isLive && s.canStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Start") }
-                resetStatus?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
-            }
-        }
-
         if (live.connection != ConnectionState.LIVE && live.connection != ConnectionState.IDLE) {
             AppCard(container = StsmnColors.Warning.copy(alpha = 0.14f)) {
                 Text(
@@ -112,7 +89,7 @@ fun DashboardScreen(
         SensorGrid(s, dimmed = !live.isLive)
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StateToggle("Relay", s?.relay, MaterialTheme.colorScheme.primary, StsmnColors.Emergency, Modifier.weight(1f), dimmed = !live.isLive)
+            StateToggle("Relay command", s?.relay, MaterialTheme.colorScheme.primary, StsmnColors.Stale, Modifier.weight(1f), dimmed = !live.isLive)
             StateToggle("Alarm", s?.alarm, StsmnColors.Emergency, StsmnColors.Stale, Modifier.weight(1f), dimmed = !live.isLive)
         }
 
@@ -154,14 +131,16 @@ private fun HeroCard(live: LiveSnapshot, onConnect: () -> Unit) {
     }
     val glyph = when {
         !isLive -> "…"
-        s!!.status == SystemStatus.SAFE -> "✔"
+        s!!.status == SystemStatus.INVALID -> "—"
+        s.status == SystemStatus.SAFE -> "✔"
         else -> "⚠"
     }
     val description = when {
         isLive -> when (s!!.status) {
-            SystemStatus.SAFE -> "No active alarm."
-            SystemStatus.WARNING -> "Check device status." + reasonSuffix(s.reason)
-            SystemStatus.EMERGENCY -> "Protection trip." + reasonSuffix(s.reason)
+            SystemStatus.INVALID -> if(s.invalidSensors().isEmpty()) s.reason else "Invalid · " + s.invalidSensors().joinToString()
+            SystemStatus.SAFE -> if (s.relay) "Monitoring · Relay ON" else s.phaseLabel.ifBlank { "Relay command OFF" }
+            SystemStatus.WARNING -> s.reason.ifBlank { "Warning" }
+            SystemStatus.EMERGENCY -> if(s.phase == "RECOVERING") "Relay OFF · Checking stability" else "Protection trip." + reasonSuffix(s.reason)
         }
         s != null -> "Last known: ${s.status.name} · risk ${s.risk} (not live)"
         else -> "Waiting for a valid packet from the transformer node."
@@ -186,7 +165,7 @@ private fun HeroCard(live: LiveSnapshot, onConnect: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.headlineSmall, color = color, maxLines = 2)
                     Text(
-                        if (isLive) "Risk Score" else "Risk Score (last known)",
+                        if (isLive && s!!.faultMask != 0) "Risk · partial data" else if (isLive) "Risk Score" else "Risk Score (last known)",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 0.6.sp,
                     )
                     Text(
@@ -194,7 +173,7 @@ private fun HeroCard(live: LiveSnapshot, onConnect: () -> Unit) {
                         style = AurelionType.number, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = onCard,
                     )
                 }
-                TransformerArt(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f), Modifier.size(width = 72.dp, height = 66.dp))
+
             }
             Text(description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             if (live.connection == ConnectionState.IDLE) {
@@ -212,23 +191,24 @@ private fun SensorGrid(s: StsmnStatus?, dimmed: Boolean) {
     val oilLow = oil != null && oil < AppConfig.OIL_LOW_PERCENT
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile("🌡️", "Temperature", if (s != null) fmtTemp(s.temperature) else na, ok, dimmed, Modifier.weight(1f))
-            MetricTile("⚡", "Voltage", if (s != null) fmtVolt(s.voltage) else na, ok, dimmed, Modifier.weight(1f))
+            MetricTile("🌡️", "Temperature", if (s != null && s.temperature == null) "Invalid" else if (s != null) fmtTemp(s.temperature) else na, ok, dimmed, Modifier.weight(1f))
+            MetricTile("⚡", "Voltage", if (s != null && s.voltage == null) "Invalid" else if (s != null) fmtVolt(s.voltage) else na, ok, dimmed, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MetricTile("〰️", "Current", if (s != null) fmtAmp(s.current) else na, ok, dimmed, Modifier.weight(1f))
+            MetricTile("〰️", "Current", if (s == null) na else if(s.current == null && s.currentEstimate == null) "Invalid" else java.lang.String.format(java.util.Locale.US,"%.2f A",s.current ?: s.currentEstimate), ok, dimmed, Modifier.weight(1f),
+                sub = if (s?.currentEstimate != null) "Estimate only" else s?.currentNoiseA?.takeIf { s.current != null && it >= 0.10 }?.let { java.lang.String.format(java.util.Locale.US,"Noise σ %.2f A",it) })
             MetricTile(
-                "💨", "Smoke", if (s?.smoke == null) "N/A" else if (s.smoke == true) "Detected" else "Normal",
+                "💨", "Smoke", if(s == null) na else if (s.smoke == null) "Invalid" else if (s.smoke == true) "Detected" else "Normal",
                 if (s?.smoke == true) StsmnColors.Emergency else ok, dimmed, Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile(
-                "🔥", "Flame", if (s?.flame == null) "N/A" else if (s.flame == true) "Detected" else "None",
+                "🔥", "Flame", if(s == null) na else if (s.flame == null) "Invalid" else if (s.flame == true) "Detected" else "None",
                 if (s?.flame == true) StsmnColors.Emergency else ok, dimmed, Modifier.weight(1f),
             )
             MetricTile(
-                "🛢️", "Oil level", if (s != null) fmtOil(oil) else na,
+                "🛢️", "Oil level", if (s != null && oil == null) "Invalid" else if (s != null) fmtOil(oil) else na,
                 if (oilLow) StsmnColors.Warning else ok, dimmed, Modifier.weight(1f),
                 sub = if (s != null && oil != null) (if (oilLow) "Low" else if (oil >= 90) "Full" else "Normal") else null,
             )

@@ -31,7 +31,6 @@ class EspClient(private val binder: WifiNetworkBinder) {
 
     suspend fun postFlame(host: String, form: Map<String, String>): FetchResult = postForm(host, AppConfig.FLAME_PATH, form)
 
-    suspend fun postReset(host: String, token: String): FetchResult = postForm(host, AppConfig.RESET_PATH, mapOf("token" to token))
 
     private suspend fun postForm(host: String, path: String, form: Map<String, String>): FetchResult = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null

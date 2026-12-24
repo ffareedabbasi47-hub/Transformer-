@@ -192,7 +192,8 @@ private fun SensorGrid(s: StsmnStatus?, dimmed: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("🌡️", "Temperature", if (s != null && s.temperature == null) "Invalid" else if (s != null) fmtTemp(s.temperature) else na, ok, dimmed, Modifier.weight(1f))
-            MetricTile("⚡", "Voltage", if (s != null && s.voltage == null) "Invalid" else if (s != null) fmtVolt(s.voltage) else na, ok, dimmed, Modifier.weight(1f))
+            MetricTile("⚡", "Voltage", if (s != null && s.voltage == null) "Invalid" else if (s != null) fmtVolt(s.voltage) else na, ok, dimmed, Modifier.weight(1f),
+                sub = s?.voltage?.let { com.stsmn.monitor.domain.VoltageLevel.of(it).word })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MetricTile("〰️", "Current", if (s == null) na else if(s.current == null && s.currentEstimate == null) "Invalid" else java.lang.String.format(java.util.Locale.US,"%.2f A",s.current ?: s.currentEstimate), ok, dimmed, Modifier.weight(1f),

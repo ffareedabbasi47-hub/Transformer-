@@ -87,6 +87,17 @@ jobs:
           name: STSMN-release-apk
           path: ${{ env.ANDROID_DIR }}/app/build/outputs/apk/release/*.apk
 
+      - name: Build release for offline signing
+        if: env.STSMN_KEYSTORE_B64 == ''
+        working-directory: ${{ env.ANDROID_DIR }}
+        run: gradle --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: env.STSMN_KEYSTORE_B64 == ''
+        with:
+          name: STSMN-unsigned-release
+          path: ${{ env.ANDROID_DIR }}/app/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+
   unit-tests:
     name: Android unit tests
     runs-on: ubuntu-latest

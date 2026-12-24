@@ -21,7 +21,7 @@ class FlameTuningTest {
 
     @Test fun formIsClampedAndInMs() {
         val f = FlameTuning(minDelta = 9999, flicker = 0.1, reversals = 99, confirmMs = 1, rebaseSec = 500, requireDo = false).toForm(relearn = true)
-        assertEquals("300", f["minDelta"]); assertEquals("2.0", f["flicker"]); assertEquals("12", f["reversals"])
+        assertEquals("600", f["minDelta"]); assertEquals("2.0", f["flicker"]); assertEquals("12", f["reversals"])
         assertEquals("250", f["confirmMs"]); assertEquals("60000", f["rebaseMs"]); assertEquals("0", f["requireDo"]); assertEquals("1", f["relearn"])
     }
 

@@ -11,8 +11,8 @@ android {
         applicationId = "com.stsmn.monitor"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10
-        versionName = "1.7.0"
+        versionCode = 17
+        versionName = "1.8.0"
     }
 
     // Release signing is configured ONLY when the CI provides a keystore via

@@ -93,7 +93,8 @@ fun UserScreen(settings: AppSettings, onSave: (name: String, role: String, schoo
         AppCard {
             Text(
                 "Har sensor kuch points jodta hai: temperature 0–25, current 0–25, smoke 0–15, flame 0–20, oil level 0–10. " +
-                    "Voltage 8 V tak safe hai, uske upar har 1 V par 20 points (12 V par 80 = EMERGENCY). " +
+                    "Voltage 8 se 9 V poora maana jata hai, 8 V se kam par sirf kami dikhti hai, 9.2 V se upar WARNING. " +
+                    "Gas 60% se upar aur current 4 A par WARNING, 6 A par EMERGENCY. " +
                     "Total 100 se zyada nahi hota. Ye saaf formula hai – machine learning nahi.",
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

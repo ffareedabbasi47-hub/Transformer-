@@ -513,7 +513,7 @@ private fun FlameTuningCard(
             )
         }
         if (!writable) {
-            Text("Read-only diagnostics · V37 calibration is configured in the sketch.", fontSize = 13.sp)
+            Text("Sirf padh sakte hain. Sliders ke liye ESP32 par v1.8.0 wala .ino upload karo.", fontSize = 13.sp)
             return@AppCard
         }
         TuneSlider("Sensitivity: ${local.minDelta} mV badlav chahiye", "Zyada = roshni ko behtar ignore karta hai, badi aag chahiye", local.minDelta.toFloat(),
@@ -533,6 +533,7 @@ private fun FlameTuningCard(
             { local = local.copy(rebaseSec = it.toInt()) }, { onPush(local, false) })
         SwitchRow("DO pin bhi sahmat ho (galat alarm kam)", local.requireDo) { local = local.copy(requireDo = it); onPush(local, false) }
         SwitchRow("AO ki direction ulti karo (sirf tab jab andhere me AO ghate)", local.invert) { local = local.copy(invert = it); onPush(local, false) }
+        SwitchRow("Lagataar roshni ko bhi aag maano (dhoop se galat alarm ho sakta hai)", local.steadyTrip) { local = local.copy(steadyTrip = it); onPush(local, false) }
         OutlinedButton(onClick = { onPush(local, true) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Roshni abhi dobara seekho (aag saamne na ho!)") }
         status?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)) }
     }

@@ -10,13 +10,14 @@ data class FlameLive(
 )
 
 data class FlameTuning(
-    val minDelta: Int = 40,
-    val flicker: Double = 4.0,
-    val reversals: Int = 4,
-    val confirmMs: Int = 500,
+    val minDelta: Int = 80,
+    val flicker: Double = 7.0,
+    val reversals: Int = 6,
+    val confirmMs: Int = 1000,
     val rebaseSec: Int = 20,
     val requireDo: Boolean = true,
     val invert: Boolean = false,
+    val steadyTrip: Boolean = false,
 ) {
     fun clamped() = copy(
         minDelta = minDelta.coerceIn(MIN_DELTA_RANGE.first, MIN_DELTA_RANGE.last),
@@ -35,15 +36,16 @@ data class FlameTuning(
             put("rebaseMs", (it.rebaseSec * 1000).toString())
             put("requireDo", if (it.requireDo) "1" else "0")
             put("invert", if (it.invert) "1" else "0")
+            put("steady", if (it.steadyTrip) "1" else "0")
             if (relearn) put("relearn", "1")
         }
     }
 
     companion object {
-        val MIN_DELTA_RANGE = 10..300
+        val MIN_DELTA_RANGE = 10..600
         val FLICKER_RANGE = 2.0..10.0
         val REVERSALS_RANGE = 2..12
-        val CONFIRM_RANGE = 250..2000
+        val CONFIRM_RANGE = 250..4000
         val REBASE_RANGE = 3..60
 
         fun parse(json: String): Pair<FlameTuning, FlameLive?>? = try {
@@ -51,6 +53,7 @@ data class FlameTuning(
             val t = FlameTuning(
                 minDelta = o.getInt("minDelta"), flicker = o.getDouble("flicker"), reversals = o.getInt("reversals"),
                 confirmMs = o.getInt("confirmMs"), rebaseSec = o.getInt("rebaseMs") / 1000, requireDo = o.getInt("requireDo") != 0, invert = o.optInt("invert", 0) != 0,
+                steadyTrip = o.optInt("steady", 0) != 0,
             ).clamped()
             val l = o.optJSONObject("live")?.let {
                 FlameLive(it.getInt("usable") != 0, it.getInt("ao"), it.getInt("base"), it.getInt("dev"), it.getDouble("noise"),

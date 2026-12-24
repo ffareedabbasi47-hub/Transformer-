@@ -42,6 +42,14 @@ object AppConfig {
 
     const val OIL_LOW_PERCENT = 30
 
+    const val VOLTAGE_FULL_MIN_V = 8.0
+    const val VOLTAGE_FULL_MAX_V = 9.0
+    const val VOLTAGE_HIGH_MARGIN_V = 0.2
+    const val SMOKE_ALERT_PCT = 61
+    const val FLAME_WARN_PCT = 40
+    const val CURRENT_WARN_A = 4.0
+    const val CURRENT_CRIT_A = 6.0
+
     const val DEFAULT_TRANSFORMER_LABEL = "STSMN-TR-001"
     const val TRANSFORMER_LABEL_PREFIX = "STSMN-"
 

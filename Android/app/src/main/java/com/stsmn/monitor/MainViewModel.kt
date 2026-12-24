@@ -123,7 +123,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 now.forEach { (id, v) ->
                     val prev = alertLevels[id]
                     val level = v.first
-                    // Local emergency SMS is handled by the ESP32 and SIM800L.
+                    // Fleet notifications are separate from local phone SMS.
                     if (level == prev) return@forEach
                     alertLevels[id] = level
                     when (level) {
@@ -149,6 +149,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val st = l.status ?: return@collect
                 if (l.connection != ConnectionState.LIVE || st.seq == lastPublishedSeq) return@collect
                 lastPublishedSeq = st.seq
+                if (foreground && (st.status == SystemStatus.SAFE || st.status == SystemStatus.WARNING)) smsSender.recovered()
+                if (st.status == SystemStatus.EMERGENCY) sendSmsIfDue(st)
                 val cfg = settings.value
                 if (cfg.cloudEnabled && cfg.cloudDeviceId.isNotEmpty()) {
                     fleetRepository.publish(st, cfg.siteLat, cfg.siteLng, cfg.siteSource == LocationSource.DEMO)
@@ -188,9 +190,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val trimmed = rawPhone.trim()
         val phone = if (trimmed.isEmpty()) "" else AlertContact.normalize(trimmed)
             ?: return "Enter a valid mobile number with country code."
-        updateSettings { it.copy(alertPhone = phone, whatsappKey = whatsappKey.trim()) }
+        updateSettings { it.copy(smsEnabled = it.smsEnabled && phone == it.alertPhone, alertPhone = phone, whatsappKey = whatsappKey.trim()) }
         _contactStatus.value = if (phone.isEmpty()) "Phone contact removed. ESP32 settings unchanged."
-            else "Number save ho gaya: ${AlertContact.mask(phone)}. SIM800L ke liye ESP32 par bhi save karein."
+            else "Number save ho gaya: ${AlertContact.mask(phone)}. Choose phone backup or ESP32 modem below."
         val key = whatsappKey.trim()
         if (phone.isNotEmpty() && key.isNotEmpty()) viewModelScope.launch {
             val err = whatsApp.send(phone, "STSMN: automatic WhatsApp alerts are connected to this number.", key)
@@ -210,31 +212,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _whatsappStatus.value = "WhatsApp alert nahi bhej paye (internet aur key check karo)."
     }
 
-    private fun sendSmsIfDue(id: String, status: SystemStatus, risk: Int?, supplyCut: Boolean?) {
+    private fun sendSmsIfDue(st: com.stsmn.monitor.domain.StsmnStatus) {
         val cfg = settings.value
-        if (!cfg.smsEnabled || cfg.alertPhone.isEmpty()) return
         val now = System.currentTimeMillis()
-        if (!SmsAlert.isDue(smsSender.lastSent(id), now, cfg.smsCooldownMs)) return
+        val snapshot = live.value
+        if (cfg.alertPhone.isBlank() || !SmsAlert.backupDue(cfg.smsEnabled, foreground,
+                snapshot.isLive && snapshot.status == st, st.status, smsSender.queued(),
+                smsSender.lastSent("backup"), now, cfg.smsCooldownMs)) return
         val tick = SystemClock.elapsedRealtime()
-        if (tick < (smsRetryAfter[id] ?: 0L)) return
-        val st = live.value.status
-        val text = if (st != null && id == SmsAlert.shortId(st.deviceId)) SmsAlert.message(st) else SmsAlert.basicMessage(id, status, risk, supplyCut)
+        if (tick < (smsRetryAfter["backup"] ?: 0L)) return
+        val id = SmsAlert.shortId(st.deviceId).filter { it in 'A'..'Z' || it in '0'..'9' || it == '-' }.take(24)
+        val text = SmsAlert.basicMessage(id, st.status, st.risk, !st.relay) + " Via phone backup."
         val err = smsSender.send(cfg.alertPhone, text)
         if (err == null) {
-            smsSender.markSent(id, now)
-            smsRetryAfter.remove(id)
-            _smsStatus.value = "SMS alert bhej diya ($id) -> ${AlertContact.mask(cfg.alertPhone)}. Agla SMS ${cfg.smsCooldownMs / 60_000L} minute baad hi jayega."
+            smsSender.markQueued(now)
+            smsRetryAfter.clear()
+            _smsStatus.value = "Emergency SMS submitted to Android for ${AlertContact.mask(cfg.alertPhone)}. Delivery unconfirmed."
         } else {
-            smsRetryAfter[id] = tick + AppConfig.SMS_RETRY_BACKOFF_MS
-            _smsStatus.value = "SMS nahi gaya: $err"
+            smsRetryAfter["backup"] = tick + AppConfig.SMS_RETRY_BACKOFF_MS
+            _smsStatus.value = "Phone SMS unavailable: $err"
         }
     }
 
     fun sendTestSms() {
         val cfg = settings.value
         if (cfg.alertPhone.isEmpty()) { _smsStatus.value = "Pehle mobile number save karo."; return }
-        val err = smsSender.send(cfg.alertPhone, "STSMN test: silent SMS alert chal raha hai.")
-        _smsStatus.value = if (err == null) "Test SMS bhej diya: ${AlertContact.mask(cfg.alertPhone)}" else "Test SMS nahi gaya: $err"
+        if (!cfg.smsEnabled) return
+        val err = smsSender.send(cfg.alertPhone, "STSMN phone backup test. No emergency.")
+        _smsStatus.value = if (err == null) "Test submitted to Android. Delivery unconfirmed: ${AlertContact.mask(cfg.alertPhone)}" else "Test SMS nahi gaya: $err"
     }
 
     fun connect() { wantConnected = true; repository.start() }

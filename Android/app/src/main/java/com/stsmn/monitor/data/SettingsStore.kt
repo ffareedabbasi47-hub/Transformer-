@@ -40,7 +40,7 @@ data class AppSettings(
 
     val alertPhone: String = "",
     val whatsappKey: String = "",
-    val smsEnabled: Boolean = true,
+    val smsEnabled: Boolean = false,
     val smsCooldownMs: Long = AppConfig.DEFAULT_SMS_COOLDOWN_MS,
 )
 
@@ -108,7 +108,7 @@ class SettingsStore(context: Context, private val codec: SecretCodec) {
                 profileSchool = prefs.getString("pSchool", d.profileSchool) ?: d.profileSchool,
                 alertPhone = prefs.getString("alertPhone", "") ?: "",
                 whatsappKey = readSecret("waKey"),
-                smsEnabled = prefs.getBoolean("smsOn", d.smsEnabled),
+                smsEnabled = prefs.getBoolean("phoneSmsOptInV2", d.smsEnabled),
                 smsCooldownMs = prefs.getLong("smsCdMs", d.smsCooldownMs),
                 useBluetooth = prefs.getBoolean("useBle", d.useBluetooth),
                 blePassword = readSecret("blePw"),
@@ -150,7 +150,7 @@ class SettingsStore(context: Context, private val codec: SecretCodec) {
             .putBoolean("cloudOn", s.cloudEnabled).putString("srvUrl", s.serverUrl)
             .putString("cloudId", s.cloudDeviceId)
             .putString("alertPhone", s.alertPhone).putBoolean("useBle", s.useBluetooth)
-            .putBoolean("smsOn", s.smsEnabled).putLong("smsCdMs", s.smsCooldownMs)
+            .putBoolean("phoneSmsOptInV2", s.smsEnabled).putLong("smsCdMs", s.smsCooldownMs)
             .putString("pName", s.profileName).putString("pRole", s.profileRole).putString("pSchool", s.profileSchool)
         writeSecret(editor, "viewerKey", s.viewerKey)
         writeSecret(editor, "devToken", s.deviceToken)

@@ -16,7 +16,13 @@ class SmsSender(context: Context) {
 
     fun lastSent(key: String): Long = prefs.getLong("last_$key", 0L)
 
-    fun markSent(key: String, nowMs: Long) { prefs.edit().putLong("last_$key", nowMs).apply() }
+    fun queued() = prefs.getBoolean("episodeQueued", false)
+    fun recovered() {
+        if (queued()) prefs.edit().remove("episodeQueued").apply()
+    }
+    fun markQueued(nowMs: Long) {
+        prefs.edit().putLong("last_backup", nowMs).putBoolean("episodeQueued", true).apply()
+    }
 
     fun send(phone: String, text: String): String? {
         if (!hasPermission()) return "SMS permission nahi mili"

@@ -71,7 +71,7 @@ object StatusParser {
                 currentPct = pct("current"), voltagePct = pct("voltage"),
                 protocol = protocol, phase = phase, faultMask = mask, sensorStates = sensorStates,
                 resetReady = modern && obj.bool("resetReady"),
-                flameWritable = !modern && obj.optBoolean("flameWritable", true),
+                flameWritable = obj.optBoolean("flameWritable", !modern),
                 trips = obj.optInt("trips", 0).coerceAtLeast(0),
                 latched = obj.optBoolean("latched", false), resetWaitS = obj.optInt("resetWaitS", 0).coerceIn(0, 3600),
                 oilLow = obj.optBoolean("oilLow", false), uncalibrated = obj.optBoolean("uncal", false), reason = obj.optString("reason", "").take(40),

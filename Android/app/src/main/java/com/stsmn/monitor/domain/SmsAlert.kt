@@ -19,7 +19,7 @@ object SmsAlert {
         s.temperature?.let { if ((s.tempPct ?: 0) >= limit) add("Temperature " + f1(it) + "C") }
         s.current?.let { if ((s.currentPct ?: 0) >= limit) add("Current " + f2(abs(it)) + "A") }
         s.voltage?.let { if ((s.voltagePct ?: 0) >= limit) add("Voltage " + f1(it) + "V") }
-        if (s.smoke == true || (s.smokePct ?: 0) >= limit) add("Gas/Smoke")
+        if (s.smoke == true || (s.smokePct ?: 0) >= AppConfig.SMOKE_ALERT_PCT) add("Gas/Smoke")
         if (s.flame == true || (s.flamePct ?: 0) >= limit) add("Flame")
         val oil = s.oilLevel
         if (s.oilLow || (oil != null && oil < AppConfig.OIL_LOW_PERCENT)) add(if (oil != null) "Oil Level $oil%" else "Oil Level")

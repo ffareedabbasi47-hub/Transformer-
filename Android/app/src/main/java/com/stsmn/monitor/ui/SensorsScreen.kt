@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import com.stsmn.monitor.config.AppConfig
 import com.stsmn.monitor.domain.LiveSnapshot
 import com.stsmn.monitor.domain.StsmnStatus
+import com.stsmn.monitor.domain.VoltageLevel
+import com.stsmn.monitor.domain.VoltageState
 
 private data class SensorRow(
     val name: String,
@@ -42,18 +44,20 @@ fun SensorsScreen(live: LiveSnapshot, inspect: suspend (String) -> String) {
     val busy = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val s = live.status
     val dimmed = !live.isLive
+    val volt = s?.voltage?.let { VoltageLevel.of(it) }
     val rows: List<SensorRow> = if (s == null) emptyList() else listOf(
         SensorRow("Temperature (DS18B20)", fmtTemp(s.temperature), s.temperature != null,
             s.temperature?.let { rangeFraction(it, 0.0, 125.0) }, "0 – 125 °C", StsmnColors.Warning, live.recent.map { it.temperature }),
         SensorRow("Voltage (0–25 V module)", fmtVolt(s.voltage), s.voltage != null,
-            s.voltage?.let { rangeFraction(it, AppConfig.VOLTAGE_MIN_V, AppConfig.VOLTAGE_MAX_V) }, "0 – 25 V", StsmnColors.Info, live.recent.map { it.voltage }),
-        SensorRow("Current (ACS712 5A)", fmtAmp(s.current), s.current != null,
-            s.current?.let { rangeFraction(Math.abs(it), 0.0, AppConfig.CURRENT_MAX_A) }, "0 – 5 A", StsmnColors.Info, live.recent.map { it.current }),
-        SensorRow("Smoke / gas (MQ-2)", signalText(s.smokePct, s.smoke, "DETECTED", "Normal"), s.smoke != null, s.smokePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
-            if (s.smoke == true || (s.smokePct ?: 0) >= 15) StsmnColors.Warning else StsmnColors.Safe,
+            s.voltage?.let { rangeFraction(it, AppConfig.VOLTAGE_MIN_V, AppConfig.VOLTAGE_MAX_V) }, volt?.detail ?: "8 – 9 V = poora",
+            if (volt == null || volt.state == VoltageState.FULL) StsmnColors.Safe else StsmnColors.Warning, live.recent.map { it.voltage }),
+        SensorRow("Current (ACS712 30A)", fmtAmp(s.current), s.current != null,
+            s.current?.let { rangeFraction(Math.abs(it), 0.0, AppConfig.CURRENT_CRIT_A) }, "Warning 4 A · Emergency 6 A", StsmnColors.Info, live.recent.map { it.current }),
+        SensorRow("Smoke / gas (MQ-2)", signalText(s.smokePct, s.smoke, "DETECTED", "Normal", AppConfig.SMOKE_ALERT_PCT), s.smoke != null, s.smokePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
+            if (s.smoke == true || (s.smokePct ?: 0) >= AppConfig.SMOKE_ALERT_PCT) StsmnColors.Warning else StsmnColors.Safe,
             pctTrend(live.recent) { it.smokePct }, percentChart = true),
-        SensorRow("Flame sensor", signalText(s.flamePct, s.flame, "DETECTED", "None"), s.flame != null, s.flamePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
-            if (s.flame == true || (s.flamePct ?: 0) >= 15) StsmnColors.Emergency else StsmnColors.Safe,
+        SensorRow("Flame sensor", signalText(s.flamePct, s.flame, "DETECTED", "None", AppConfig.FLAME_WARN_PCT), s.flame != null, s.flamePct?.let { it / 100f }, "Signal strength (0 – 100 %)",
+            if (s.flame == true || (s.flamePct ?: 0) >= AppConfig.FLAME_WARN_PCT) StsmnColors.Emergency else StsmnColors.Safe,
             pctTrend(live.recent) { it.flamePct }, percentChart = true),
         SensorRow("Oil level (water demo)", fmtOil(s.oilLevel), s.oilLevel != null,
             s.oilLevel?.let { it / 100f },
@@ -112,19 +116,13 @@ private fun pctTrend(recent: List<StsmnStatus>, pick: (StsmnStatus) -> Int?): Li
     return if (v.any { it != null }) v else emptyList()
 }
 
-private fun strengthWord(pct: Int): String = when {
-    pct <= 0 -> "none"
-    pct < 34 -> "weak"
-    pct < 67 -> "medium"
-    else -> "strong"
-}
-
-private fun signalText(pct: Int?, on: Boolean?, onText: String, offText: String): String = when {
+private fun signalText(pct: Int?, on: Boolean?, onText: String, offText: String, alertPct: Int): String = when {
     on == null -> "Unavailable"
     on -> onText
     pct == null -> offText
     pct <= 0 && !on -> offText
-    else -> "$pct %  ${strengthWord(pct)}"
+    pct < alertPct -> "$offText ($pct %)"
+    else -> "$pct %  high"
 }
 
 private fun rangeFraction(v: Double, min: Double, max: Double): Float =
@@ -162,18 +160,27 @@ private fun SignalCard(s: StsmnStatus?, dimmed: Boolean) {
     if (s == null) return
     val rows = listOf(
         "Fire (flame)" to s.flamePct, "Smoke / gas" to s.smokePct, "Temperature" to s.tempPct,
-        "Current" to s.currentPct, "Voltage" to s.voltagePct,
+        "Current" to s.currentPct, "Voltage" to s.voltage?.let { VoltageLevel.of(it).percent },
     )
     if (rows.all { it.second == null }) return
     AppCard {
         Text("Signal strength", fontWeight = FontWeight.Bold)
         Text(
-            if (dimmed) "Last known values - NOT live." else "Percent of the danger range. Weak signals are shown too.",
+            if (dimmed) "Last known values - NOT live." else "Voltage me level dikhta hai (8 V = 100 %). Baaki me danger ka percent.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         rows.forEach { (label, pct) ->
+            val level = if (label == "Voltage") s.voltage?.let { VoltageLevel.of(it) } else null
+            val alertPct = when (label) {
+                "Smoke / gas" -> AppConfig.SMOKE_ALERT_PCT
+                "Fire (flame)" -> AppConfig.FLAME_WARN_PCT
+                else -> null
+            }
             val (word, color) = when {
+                level != null -> level.word to (if (level.state == VoltageState.FULL) StsmnColors.Safe else StsmnColors.Warning)
                 pct == null -> "no data / not fitted" to StsmnColors.Stale
+                alertPct != null && pct < alertPct -> "normal" to StsmnColors.Safe
+                alertPct != null -> "high" to StsmnColors.Emergency
                 pct <= 0 -> "none" to StsmnColors.Safe
                 pct < 34 -> "weak" to StsmnColors.Warning
                 pct < 67 -> "medium" to StsmnColors.Warning
@@ -187,6 +194,7 @@ private fun SignalCard(s: StsmnStatus?, dimmed: Boolean) {
                 progress = { (pct ?: 0) / 100f },
                 color = color, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             )
+            if (level != null) Text(level.detail, fontSize = 12.sp, color = color)
         }
     }
 }

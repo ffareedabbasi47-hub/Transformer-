@@ -3,7 +3,13 @@
 ESP32 (protection controller) → local Wi-Fi → Android app (dashboard).
 **LOW-VOLTAGE DEMO ONLY – never connect to 230 V mains or a real transformer.**
 
-## Android 1.7.0 and ESP32 V38.1
+## Android 1.8.0 (build 17) and ESP32 V39
+
+[Signed APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.8.0/STSMN-1.8.0-final.apk) · [V39 sketch](ESP32/STSMN_V39/STSMN_V39.ino) · [Release files](https://github.com/ffareedabbasi47-hub/Transformer-/releases/tag/v1.8.0)
+
+Set Wi-Fi credentials, API token and any alert number locally. Keep them private. Phone SMS backup defaults to off and requires opt-in, SMS permission and a live foreground emergency. Carrier charges may apply. The relay can turn on automatically after recovery. Use only an isolated low-voltage indicator.
+
+## Previous release — Android 1.7.0 and ESP32 V38.1
 
 **[Download signed APK](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.7.0/STSMN-1.7.0.apk)** · [Complete sketch](ESP32/STSMN_V381_GPIO39/STSMN_V381_GPIO39.ino) · [Download INO](https://github.com/ffareedabbasi47-hub/Transformer-/releases/download/v1.7.0/STSMN_V381_GPIO39.ino) · [Release notes](https://github.com/ffareedabbasi47-hub/Transformer-/releases/tag/v1.7.0)
 

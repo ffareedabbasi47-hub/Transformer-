@@ -6,6 +6,11 @@ import kotlin.math.abs
 
 object SmsAlert {
 
+    fun backupDue(enabled: Boolean, foreground: Boolean, live: Boolean, status: SystemStatus,
+                  alreadyQueued: Boolean, lastMs: Long, nowMs: Long, cooldownMs: Long) =
+        enabled && foreground && live && status == SystemStatus.EMERGENCY && !alreadyQueued &&
+            (lastMs == 0L || nowMs - lastMs >= cooldownMs)
+
     fun shouldAlert(status: SystemStatus, risk: Int?): Boolean =
         status == SystemStatus.EMERGENCY || (risk ?: 0) >= AppConfig.SMS_RISK_LIMIT
 
